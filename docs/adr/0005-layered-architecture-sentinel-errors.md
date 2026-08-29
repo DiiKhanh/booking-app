@@ -1,0 +1,3 @@
+# Layered backend with domain sentinel errors
+
+The Go backend is strictly layered Handler → Service → Repository → Domain: handlers parse HTTP, services hold business logic, repositories own SQL/Redis. Errors are domain sentinel values (`ErrNotFound`, `ErrConflict`, `ErrLockFailed`) that only the handler layer maps to HTTP status codes, keeping business logic transport-agnostic. An ORM-free repository with explicit queries was chosen because the booking queries (JOIN across owner→hotel→room→booking, inventory upserts under lock) are few and performance-sensitive; recovery middleware catches handler panics so no error path can take down the server.

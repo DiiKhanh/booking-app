@@ -69,14 +69,15 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
 
 ## Project Overview
 
-**StayEase** — Hotel Booking Platform. Monorepo with three sub-projects:
-- `backend/` — Go 1.21 REST API (Gin, PostgreSQL, Redis)
+**StayEase** - Hotel Booking Platform. Monorepo with three sub-projects:
+- `backend/` — Go REST API (Gin, PostgreSQL, Redis) — feature-complete
 - `web/` — Next.js 15 management portal (Hotel Owner + Admin roles)
 - `mobile/` — React Native Expo app (Guest, Owner, Admin roles)
 
-**Current Phase**: Phase 1 complete (Concurrency & Distributed Locking). Moving into web/mobile UI build.
-
-Always check `docs/tasks/PLAN-*.md` before modifying code to align with the active phase plan.
+Before modifying code:
+1. Read `CONTEXT.md` for domain vocabulary (use its terms; "Booking" not "Reservation").
+2. Check `docs/adr/` for decisions in the area you touch.
+3. Pick work from GitHub Issues (`gh issue list --label ready-for-agent`).
 
 ---
 
@@ -228,16 +229,27 @@ Pass `context.Context` to all DB/Redis calls. Use `sync.RWMutex` or `sync.Map` f
 Backend config via environment variables — copy `backend/.env.example` to `backend/.env`.
 
 ---
+## Current State & Workflow
 
-## Roadmap Context
+Backend: feature-complete (10 phases). Web: phases 1-5 done, polish pending, 5 pages on mock data. Mobile: phases 1-7 done, phase 8 pending (dark mode, geo search, WS badge, Maestro E2E).
 
-| Phase | Status | Focus |
-|-------|--------|-------|
-| 1 | ✅ Done | Concurrency & Distributed Locking |
-| 2 | Planned | Elasticsearch + PostGIS geo-search |
-| 3 | Planned | RabbitMQ Choreography Saga (payment) |
-| 4 | Planned | Prometheus, Jaeger, CI/CD, Kubernetes |
+Backlog lives in GitHub Issues - `gh issue list` to see open work. Old phase plans were removed; git history and GOAL.md hold the record.
 
-Detailed plans: `docs/tasks/task_plan_concurrency.md`, `task_plan_search.md`, `task_plan_saga.md`
-Web plan: `docs/web/PLAN-web-booking-app.md`
-Mobile plan: `docs/mobile/PLAN-mobile-booking-app.md`
+Conventions:
+- Conventional Commits (`feat:`, `fix:`, `refactor:`, ...); branches `feature/x`, `fix/x`.
+- Comments explain WHY, not WHAT.
+- Sync endpoint paths across all three layers (backend router, web service, mobile constants) in the same change.
+
+## Agent skills
+
+### Issue tracker
+
+GitHub Issues trên `DiiKhanh/booking-app`, thao tác qua `gh` CLI. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Dùng bộ label chuẩn 5 vai trò: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: `CONTEXT.md` ở root + ADRs trong `docs/adr/`. See `docs/agents/domain.md`.

@@ -1,0 +1,3 @@
+# Payment saga with transactional outbox
+
+Payment processing spans Booking, Payment, Notification, and WebSocket fan-out, and must not be half-applied. We orchestrate it as an FSM (`pending → awaiting_payment → processing → confirmed | failed | cancelled`) driven by events published through a transactional outbox table (polled every 2s into RabbitMQ, consumed idempotently via `processed_events`). The outbox was chosen over publishing directly from the request path because the DB commit and the message must succeed or fail together; RabbitMQ was chosen over a cron worker for lower confirmation latency and retry semantics.
