@@ -36,6 +36,7 @@ export function useWebSocket(
   const reconnectDelayRef = useRef(reconnectDelay);
   const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const mountedRef = useRef(true);
+  const connectRef = useRef<() => void>(() => {});
   const [isConnected, setIsConnected] = useState(false);
 
   const connect = useCallback(() => {
@@ -68,7 +69,7 @@ export function useWebSocket(
               reconnectDelayRef.current * 2,
               maxReconnectDelay
             );
-            connect();
+            connectRef.current();
           }
         }, reconnectDelayRef.current);
       }
@@ -82,6 +83,7 @@ export function useWebSocket(
 
   useEffect(() => {
     mountedRef.current = true;
+    connectRef.current = connect;
     connect();
 
     return () => {

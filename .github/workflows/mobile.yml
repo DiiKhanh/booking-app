@@ -1,13 +1,37 @@
 name: Mobile CI/CD
 
 on:
+  pull_request:
+    branches: [main, master]
+    paths:
+      - "mobile/**"
+      - ".github/workflows/mobile.yml"
   push:
     tags:
       - "v*.*.*" # Trigger on version tags e.g. v1.2.3
 
 jobs:
+  lint:
+    name: Lint
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+          cache-dependency-path: mobile/package-lock.json
+      - name: Install dependencies
+        working-directory: mobile
+        run: npm ci
+      - name: Run TypeScript check
+        working-directory: mobile
+        run: npm run lint
+
   build-ios:
     name: Build iOS
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -29,6 +53,7 @@ jobs:
 
   build-android:
     name: Build Android
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -50,6 +75,7 @@ jobs:
 
   submit:
     name: Submit to Stores
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     needs: [build-ios, build-android]
     steps:

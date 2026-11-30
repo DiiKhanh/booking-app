@@ -111,7 +111,7 @@ export default function AdminBroadcastPage() {
               min={1}
             />
             <p className="text-xs text-muted-foreground">
-              Target a specific hotel's guests, or leave empty for a global broadcast.
+              Target a specific hotel&apos;s guests, or leave empty for a global broadcast.
             </p>
           </div>
 

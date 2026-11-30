@@ -15,6 +15,7 @@ const ROLE_CONFIG: Record<string, { label: string; color: string; bg: string }> 
 };
 
 const ROLE_OPTIONS = ["guest", "owner", "admin"] as const;
+type Role = (typeof ROLE_OPTIONS)[number];
 
 export default function UserDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -28,7 +29,9 @@ export default function UserDetailScreen() {
   });
 
   const user = (users as User[]).find((u) => u.id === id);
-  const [selectedRole, setSelectedRole] = useState(user?.role ?? "guest");
+  const [selectedRole, setSelectedRole] = useState<Role>(
+    ROLE_OPTIONS.find((role) => role === user?.role) ?? "guest"
+  );
 
   const updateRoleMutation = useMutation({
     mutationFn: (role: string) => adminService.updateUserRole(id, role),
@@ -38,7 +41,7 @@ export default function UserDetailScreen() {
     },
   });
 
-  const handleRoleChange = (role: string) => {
+  const handleRoleChange = (role: Role) => {
     Alert.alert(
       "Change Role",
       `Change this user's role to "${role}"?`,
