@@ -63,7 +63,7 @@ export interface CreateHotelDto {
   amenities: string[];
 }
 
-export interface UpdateHotelDto extends Partial<CreateHotelDto> {}
+export type UpdateHotelDto = Partial<CreateHotelDto>
 
 export interface CreateRoomDto {
   name: string;
