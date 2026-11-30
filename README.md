@@ -14,7 +14,7 @@ Hotel booking platform - guests book rooms, owners manage hotels, admins moderat
 - [`CONTEXT.md`](./CONTEXT.md) - domain glossary. Read this before any feature work.
 - [`docs/adr/`](./docs/adr/) - architectural decisions (distributed lock, payment saga, WS auth, ...).
 - [`GOAL.md`](./GOAL.md) - development journal: what shipped, lessons learned.
-- [`CLAUDE.md`](./CLAUDE.md) - agent instructions + dev commands.
+- [`AGENTS.md`](./AGENTS.md) - agent instructions + dev commands.
 - Backlog lives in [GitHub Issues](https://github.com/DiiKhanh/booking-app/issues).
 
 ## Quick start
@@ -33,7 +33,7 @@ cd mobile && npm install && npm start                         # Expo Go
 cd devops && docker compose up -d
 ```
 
-See `CLAUDE.md` for the full command reference (single tests, DB reset, load tests).
+See `AGENTS.md` for the full command reference (single tests, DB reset, load tests).
 
 ## Architecture in one paragraph
 
