@@ -37,9 +37,3 @@ env/
 .env.*.local
 backend/.env
 .claude/.env
-
-# Agent
-.agent/logs/
-.agent/tmp/
-.agent/memory/
-.agent/workspaces/
