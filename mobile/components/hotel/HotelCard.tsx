@@ -24,6 +24,7 @@ export function HotelCard({
   onFavorite,
 }: HotelCardProps) {
   const router = useRouter();
+  const { starRating, priceRange, reviewCount } = hotel;
 
   const handlePress = () => {
     router.push(`/(guest)/(home)/hotel/${hotel.id}`);
@@ -66,39 +67,27 @@ export function HotelCard({
                   style={{ fontFamily: "Inter-Regular", color: "#94A3B8" }}
                   numberOfLines={1}
                 >
-                  {hotel.city}, {hotel.country}
+                  {[hotel.city, hotel.country].filter(Boolean).join(", ")}
                 </Text>
               </View>
             </View>
 
             <View className="flex-row items-center justify-between mt-2">
-              <View className="flex-row items-center gap-1">
-                <Ionicons name="star" size={12} color="#F59E0B" />
+              {starRating !== undefined && (
+                <View className="flex-row items-center gap-1">
+                  <Ionicons name="star" size={12} color="#F59E0B" />
+                  <Text className="text-xs text-neutral-600">{starRating}-star hotel</Text>
+                </View>
+              )}
+              {priceRange && (
                 <Text
-                  className="text-xs"
-                  style={{ fontFamily: "Inter-Medium", color: "#F59E0B" }}
+                  className="text-base"
+                  style={{ fontFamily: "DMSans-Bold", color: "#B8860B" }}
                 >
-                  {hotel.rating.toFixed(1)}
+                  {formatCurrency(priceRange.min, priceRange.currency)}
+                  <Text className="text-xs text-neutral-500">/night</Text>
                 </Text>
-                <Text
-                  className="text-xs"
-                  style={{ fontFamily: "Inter-Regular", color: "#94A3B8" }}
-                >
-                  ({hotel.reviewCount})
-                </Text>
-              </View>
-              <Text
-                className="text-base"
-                style={{ fontFamily: "DMSans-Bold", color: "#B8860B" }}
-              >
-                {formatCurrency(hotel.priceRange.min, hotel.priceRange.currency)}
-                <Text
-                  className="text-xs"
-                  style={{ fontFamily: "Inter-Regular", color: "#94A3B8" }}
-                >
-                  /night
-                </Text>
-              </Text>
+              )}
             </View>
           </View>
         </TouchableOpacity>
@@ -128,19 +117,15 @@ export function HotelCard({
           {/* Image placeholder */}
           <View className="h-44 items-center justify-center bg-neutral-200">
             <Ionicons name="image-outline" size={40} color="#CBD5E1" />
-            {/* Rating Badge */}
-            <View
-              className="absolute left-3 top-3 flex-row items-center gap-1 rounded-full px-2.5 py-1"
-              style={{ backgroundColor: "rgba(15, 23, 42, 0.65)" }}
-            >
-              <Ionicons name="star" size={12} color="#F59E0B" />
-              <Text
-                className="text-xs text-white"
-                style={{ fontFamily: "Inter-Medium" }}
+            {starRating !== undefined && (
+              <View
+                className="absolute left-3 top-3 flex-row items-center gap-1 rounded-full px-2.5 py-1"
+                style={{ backgroundColor: "rgba(15, 23, 42, 0.65)" }}
               >
-                {hotel.rating.toFixed(1)}
-              </Text>
-            </View>
+                <Ionicons name="star" size={12} color="#F59E0B" />
+                <Text className="text-xs text-white">{starRating}-star hotel</Text>
+              </View>
+            )}
             {/* Favorite */}
             <TouchableOpacity
               className="absolute right-3 top-3 h-8 w-8 items-center justify-center rounded-full"
@@ -166,31 +151,25 @@ export function HotelCard({
                 style={{ fontFamily: "Inter-Regular", color: "#94A3B8" }}
                 numberOfLines={1}
               >
-                {hotel.city}, {hotel.country}
+                {[hotel.city, hotel.country].filter(Boolean).join(", ")}
               </Text>
             </View>
-            <View className="mt-3 flex-row items-end justify-between">
-              <View className="flex-row items-baseline">
-                <Text
-                  className="text-lg"
-                  style={{ fontFamily: "DMSans-Bold", color: "#B8860B" }}
-                >
-                  {formatCurrency(hotel.priceRange.min, hotel.priceRange.currency)}
-                </Text>
-                <Text
-                  className="ml-1 text-xs"
-                  style={{ fontFamily: "Inter-Regular", color: "#94A3B8" }}
-                >
-                  /night
-                </Text>
+            {(priceRange || reviewCount !== undefined) && (
+              <View className="mt-3 flex-row items-end justify-between">
+                {priceRange && (
+                  <Text
+                    className="text-lg"
+                    style={{ fontFamily: "DMSans-Bold", color: "#B8860B" }}
+                  >
+                    {formatCurrency(priceRange.min, priceRange.currency)}
+                    <Text className="text-xs text-neutral-500">/night</Text>
+                  </Text>
+                )}
+                {reviewCount !== undefined && (
+                  <Text className="text-xs text-neutral-500">{reviewCount} reviews</Text>
+                )}
               </View>
-              <Text
-                className="text-xs"
-                style={{ fontFamily: "Inter-Regular", color: "#94A3B8" }}
-              >
-                {hotel.reviewCount} reviews
-              </Text>
-            </View>
+            )}
           </View>
         </View>
       </TouchableOpacity>

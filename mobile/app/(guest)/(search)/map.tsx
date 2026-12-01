@@ -19,66 +19,6 @@ import { useSearchHotels } from "@/hooks/useHotels";
 import { formatCurrency } from "@/utils/format";
 import type { Hotel } from "@/types";
 
-const MOCK_HOTELS: Hotel[] = [
-  {
-    id: "1",
-    name: "Grand Palace Hotel",
-    description: "Luxury hotel in HCMC",
-    address: "123 Main Street",
-    city: "Ho Chi Minh City",
-    country: "Vietnam",
-    latitude: 10.7769,
-    longitude: 106.7009,
-    rating: 4.8,
-    reviewCount: 2840,
-    images: [],
-    amenities: ["WiFi", "Pool", "Spa"],
-    priceRange: { min: 165, max: 420, currency: "USD" },
-    ownerId: "o1",
-    status: "approved",
-    createdAt: "2024-01-01",
-    updatedAt: "2025-01-01",
-  },
-  {
-    id: "2",
-    name: "Sunrise Beach Resort",
-    description: "Beachfront resort",
-    address: "456 Beach Road",
-    city: "Da Nang",
-    country: "Vietnam",
-    latitude: 16.0544,
-    longitude: 108.2022,
-    rating: 4.6,
-    reviewCount: 1520,
-    images: [],
-    amenities: ["WiFi", "Beach Access"],
-    priceRange: { min: 89, max: 250, currency: "USD" },
-    ownerId: "o2",
-    status: "approved",
-    createdAt: "2024-01-01",
-    updatedAt: "2025-01-01",
-  },
-  {
-    id: "3",
-    name: "Mountain View Inn",
-    description: "Mountain inn",
-    address: "789 Mountain Road",
-    city: "Da Lat",
-    country: "Vietnam",
-    latitude: 11.9404,
-    longitude: 108.4583,
-    rating: 4.4,
-    reviewCount: 890,
-    images: [],
-    amenities: ["WiFi"],
-    priceRange: { min: 45, max: 120, currency: "USD" },
-    ownerId: "o3",
-    status: "approved",
-    createdAt: "2024-01-01",
-    updatedAt: "2025-01-01",
-  },
-];
-
 const INITIAL_REGION: Region = {
   latitude: 14.0583,
   longitude: 108.2772,
@@ -165,34 +105,12 @@ function HotelPreviewCard({
           >
             {hotel.name}
           </Text>
-          <View className="mt-1 flex-row items-center gap-1">
-            <Ionicons name="star" size={12} color="#F59E0B" />
-            <Text
-              className="text-xs"
-              style={{ fontFamily: "Inter-Medium", color: "#F59E0B" }}
-            >
-              {hotel.rating.toFixed(1)}
+          <Text className="mt-1 text-xs text-neutral-500">{hotel.city}</Text>
+          {hotel.priceRange && (
+            <Text className="mt-2 text-base" style={{ fontFamily: "DMSans-Bold", color: "#B8860B" }}>
+              {formatCurrency(hotel.priceRange.min, hotel.priceRange.currency)}/night
             </Text>
-            <Text
-              className="text-xs"
-              style={{ fontFamily: "Inter-Regular", color: "#94A3B8" }}
-            >
-              · {hotel.city}
-            </Text>
-          </View>
-          <Text
-            className="mt-2 text-base"
-            style={{ fontFamily: "DMSans-Bold", color: "#B8860B" }}
-          >
-            {formatCurrency(hotel.priceRange.min, hotel.priceRange.currency)}
-            <Text
-              className="text-xs"
-              style={{ fontFamily: "Inter-Regular", color: "#94A3B8" }}
-            >
-              {" "}
-              /night
-            </Text>
-          </Text>
+          )}
         </View>
         <TouchableOpacity
           onPress={onClose}
@@ -237,10 +155,11 @@ export default function MapScreen() {
   const mapRef = useRef<RNMapView>(null);
 
   const { query, setMapBounds } = useSearch();
-  const [selectedHotel, setSelectedHotel] = useState<Hotel | null>(null);
+  const [selectedHotelId, setSelectedHotelId] = useState<string | null>(null);
 
-  const { data } = useSearchHotels({ query, limit: 50 }, true);
-  const hotels = data?.data ?? MOCK_HOTELS;
+  const { data, isFetching, isError, refetch } = useSearchHotels({ query, limit: 50 }, !!query);
+  const hotels = data?.data ?? [];
+  const selectedHotel = hotels.find((hotel) => hotel.id === selectedHotelId);
 
   const handleRegionChange = useCallback(
     (newRegion: Region) => {
@@ -259,7 +178,7 @@ export default function MapScreen() {
   );
 
   const handleMarkerPress = (hotel: Hotel) => {
-    setSelectedHotel(hotel);
+    setSelectedHotelId(hotel.id);
     mapRef.current?.animateToRegion(
       {
         latitude: hotel.latitude,
@@ -293,12 +212,15 @@ export default function MapScreen() {
             }}
             onPress={() => handleMarkerPress(hotel)}
             tracksViewChanges={false}
+            pinColor={selectedHotelId === hotel.id ? "#B8860B" : "#1A3A6B"}
           >
-            <PriceMarker
-              price={hotel.priceRange.min}
-              currency={hotel.priceRange.currency}
-              selected={selectedHotel?.id === hotel.id}
-            />
+            {hotel.priceRange && (
+              <PriceMarker
+                price={hotel.priceRange.min}
+                currency={hotel.priceRange.currency}
+                selected={selectedHotelId === hotel.id}
+              />
+            )}
           </Marker>
         ))}
       </MapView>
@@ -342,23 +264,28 @@ export default function MapScreen() {
           </Text>
         </TouchableOpacity>
 
-        <View
-          className="h-10 items-center justify-center rounded-full px-4 bg-white"
-          style={{
-            shadowColor: "#000",
-            shadowOffset: { width: 0, height: 2 },
-            shadowOpacity: 0.1,
-            shadowRadius: 8,
-            elevation: 4,
-          }}
-        >
-          <Text
-            className="text-sm"
-            style={{ fontFamily: "Inter-Medium", color: "#1A3A6B" }}
+        {!!query && (
+          <TouchableOpacity
+            disabled={!isError || isFetching}
+            onPress={() => void refetch()}
+            accessibilityRole={isError ? "button" : undefined}
+            className="h-10 items-center justify-center rounded-full px-4 bg-white"
+            style={{
+              shadowColor: "#000",
+              shadowOffset: { width: 0, height: 2 },
+              shadowOpacity: 0.1,
+              shadowRadius: 8,
+              elevation: 4,
+            }}
           >
-            {hotels.length} hotels
-          </Text>
-        </View>
+            <Text
+              className="text-sm"
+              style={{ fontFamily: "Inter-Medium", color: "#1A3A6B" }}
+            >
+              {isFetching ? "Searching..." : isError ? "Try again" : `${hotels.length} hotels`}
+            </Text>
+          </TouchableOpacity>
+        )}
       </View>
 
       {/* Re-center button */}
@@ -384,7 +311,7 @@ export default function MapScreen() {
           onView={() =>
             router.push(`/(guest)/(home)/hotel/${selectedHotel.id}`)
           }
-          onClose={() => setSelectedHotel(null)}
+          onClose={() => setSelectedHotelId(null)}
         />
       )}
     </View>

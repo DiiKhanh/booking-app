@@ -8,6 +8,7 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -35,8 +36,9 @@ func NewSearchHandler(svc SearchServiceInterface) *SearchHandler {
 //
 // Query params:
 //
-//	lat      float  required — latitude
-//	lng      float  required — longitude
+//	q        string optional - hotel name or destination
+//	lat      float  required with lng for geo search or when q is absent
+//	lng      float  required with lat for geo search or when q is absent
 //	radius   float  optional — search radius km (default 50)
 //	price_min float optional
 //	price_max float optional
@@ -46,7 +48,7 @@ func NewSearchHandler(svc SearchServiceInterface) *SearchHandler {
 //	check_out string optional — YYYY-MM-DD
 //	page     int    optional (default 1)
 //	limit    int    optional (default 20)
-//	sort     string optional — "distance" | "price" (default "distance")
+//	sort     string optional - "distance" | "price" (default distance with coordinates, relevance otherwise)
 func (h *SearchHandler) Search(c *gin.Context) {
 	params, err := parseSearchParams(c)
 	if err != nil {
@@ -78,28 +80,30 @@ func (h *SearchHandler) Search(c *gin.Context) {
 
 // parseSearchParams parses and validates query parameters into a SearchParams struct.
 func parseSearchParams(c *gin.Context) (domain.SearchParams, error) {
-	var params domain.SearchParams
+	params := domain.SearchParams{Query: strings.TrimSpace(c.Query("q"))}
 
 	latStr := c.Query("lat")
 	lngStr := c.Query("lng")
 
-	if latStr == "" {
-		return params, errors.New("lat is required")
-	}
-	if lngStr == "" {
-		return params, errors.New("lng is required")
-	}
+	if params.Query == "" || latStr != "" || lngStr != "" {
+		if latStr == "" {
+			return params, errors.New("lat is required")
+		}
+		if lngStr == "" {
+			return params, errors.New("lng is required")
+		}
 
-	lat, err := strconv.ParseFloat(latStr, 64)
-	if err != nil {
-		return params, errors.New("lat must be a valid float")
+		lat, err := strconv.ParseFloat(latStr, 64)
+		if err != nil {
+			return params, errors.New("lat must be a valid float")
+		}
+		lng, err := strconv.ParseFloat(lngStr, 64)
+		if err != nil {
+			return params, errors.New("lng must be a valid float")
+		}
+		params.Lat = &lat
+		params.Lng = &lng
 	}
-	lng, err := strconv.ParseFloat(lngStr, 64)
-	if err != nil {
-		return params, errors.New("lng must be a valid float")
-	}
-	params.Lat = &lat
-	params.Lng = &lng
 
 	if r := c.Query("radius"); r != "" {
 		if v, err := strconv.ParseFloat(r, 64); err == nil {

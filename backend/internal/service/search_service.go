@@ -124,13 +124,13 @@ func normalizeSearchParams(p domain.SearchParams) domain.SearchParams {
 }
 
 func validateSearchParams(p domain.SearchParams) error {
-	if p.Lat == nil || p.Lng == nil {
+	if (p.Lat == nil) != (p.Lng == nil) || (p.Lat == nil && p.Query == "") {
 		return fmt.Errorf("lat and lng are required: %w", domain.ErrBadRequest)
 	}
-	if *p.Lat < -90 || *p.Lat > 90 {
+	if p.Lat != nil && (*p.Lat < -90 || *p.Lat > 90) {
 		return fmt.Errorf("lat must be between -90 and 90: %w", domain.ErrBadRequest)
 	}
-	if *p.Lng < -180 || *p.Lng > 180 {
+	if p.Lng != nil && (*p.Lng < -180 || *p.Lng > 180) {
 		return fmt.Errorf("lng must be between -180 and 180: %w", domain.ErrBadRequest)
 	}
 	if p.PriceMin != nil && p.PriceMax != nil && *p.PriceMin > *p.PriceMax {

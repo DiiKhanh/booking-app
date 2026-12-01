@@ -362,10 +362,12 @@ export default function HomeScreen() {
                       <Ionicons name="image-outline" size={36} color="rgba(255,255,255,0.6)" />
 
                       {/* Rating Pill — bottom left (glassmorphism) */}
-                      <View style={styles.ratingPill}>
-                        <Ionicons name="star" size={11} color="#F59E0B" />
-                        <Text style={styles.ratingText}>{hotel.rating}</Text>
-                      </View>
+                      {hotel.starRating !== undefined && (
+                        <View style={styles.ratingPill}>
+                          <Ionicons name="star" size={11} color="#F59E0B" />
+                          <Text style={styles.ratingText}>{hotel.starRating}-star hotel</Text>
+                        </View>
+                      )}
 
                       {/* Favorite — top right (glassmorphism) */}
                       <TouchableOpacity style={styles.favBtn} activeOpacity={0.8}>
@@ -388,13 +390,15 @@ export default function HomeScreen() {
                       <View style={styles.hotelDivider} />
 
                       <View style={styles.hotelFooter}>
-                        <View>
-                          <Text style={styles.hotelPriceLabel}>Start from</Text>
-                          <View style={styles.hotelPriceRow}>
-                            <Text style={styles.hotelPrice}>${hotel.priceRange.min}</Text>
-                            <Text style={styles.hotelPerNight}>/night</Text>
+                        {hotel.priceRange && (
+                          <View>
+                            <Text style={styles.hotelPriceLabel}>Start from</Text>
+                            <View style={styles.hotelPriceRow}>
+                              <Text style={styles.hotelPrice}>${hotel.priceRange.min}</Text>
+                              <Text style={styles.hotelPerNight}>/night</Text>
+                            </View>
                           </View>
-                        </View>
+                        )}
                         <TouchableOpacity
                           style={styles.viewBtn}
                           activeOpacity={0.8}

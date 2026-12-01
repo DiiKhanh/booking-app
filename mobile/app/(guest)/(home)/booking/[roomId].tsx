@@ -17,12 +17,16 @@ import {
   startOfDay,
   getDaysInMonth,
   startOfMonth,
+  parseISO,
   getDay,
 } from "date-fns";
 
 import { Button } from "@/components/ui";
 import { useBookingStore } from "@/stores/booking.store";
 import { formatCurrency, calculateNights } from "@/utils/format";
+
+const WEEKDAYS = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
+const DAY_COLUMN = { flexBasis: `${100 / WEEKDAYS.length}%` as const };
 
 // ─── Mini Calendar ───────────────────────────────────────────────────────
 function MiniCalendar({
@@ -42,13 +46,16 @@ function MiniCalendar({
   const daysInMonth = getDaysInMonth(viewMonth);
   const firstDayOfWeek = getDay(startOfMonth(viewMonth));
 
-  const checkInDate = checkIn ? startOfDay(new Date(checkIn)) : null;
-  const checkOutDate = checkOut ? startOfDay(new Date(checkOut)) : null;
+  const checkInDate = checkIn ? parseISO(checkIn) : null;
+  const checkOutDate = checkOut ? parseISO(checkOut) : null;
 
   const days: (number | null)[] = [
     ...Array(firstDayOfWeek).fill(null),
     ...Array.from({ length: daysInMonth }, (_, i) => i + 1),
   ];
+  const weeks = Array.from({ length: Math.ceil(days.length / WEEKDAYS.length) }, (_, index) =>
+    days.slice(index * WEEKDAYS.length, (index + 1) * WEEKDAYS.length),
+  );
 
   return (
     <View>
@@ -73,8 +80,8 @@ function MiniCalendar({
 
       {/* Weekday headers */}
       <View className="flex-row mb-2">
-        {["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"].map((d) => (
-          <View key={d} className="flex-1 items-center">
+        {WEEKDAYS.map((d) => (
+          <View key={d} className="items-center" style={DAY_COLUMN}>
             <Text className="text-xs" style={{ fontFamily: "Inter-Medium", color: "#94A3B8" }}>
               {d}
             </Text>
@@ -83,55 +90,63 @@ function MiniCalendar({
       </View>
 
       {/* Days grid */}
-      <View className="flex-row flex-wrap">
-        {days.map((day, i) => {
-          if (!day) return <View key={`empty-${i}`} className="flex-1 aspect-square" />;
+      {weeks.map((week, index) => (
+        <View key={index} testID="calendar-week" style={{ flexDirection: "row" }}>
+          {week.map((day, i) => {
+            if (!day) {
+              return <View key={`empty-${i}`} testID="calendar-blank" style={DAY_COLUMN} />;
+            }
 
-          const date = startOfDay(new Date(year, month, day));
-          const isPast = isBefore(date, today);
-          const isCheckIn = checkInDate && isSameDay(date, checkInDate);
-          const isCheckOut = checkOutDate && isSameDay(date, checkOutDate);
-          const isInRange =
-            checkInDate && checkOutDate &&
-            isWithinInterval(date, { start: checkInDate, end: checkOutDate });
-          const isToday = isSameDay(date, today);
+            const date = startOfDay(new Date(year, month, day));
+            const isPast = isBefore(date, today);
+            const isSelected = (checkInDate !== null && isSameDay(date, checkInDate))
+              || (checkOutDate !== null && isSameDay(date, checkOutDate));
+            const isInRange =
+              checkInDate && checkOutDate &&
+              isWithinInterval(date, { start: checkInDate, end: checkOutDate });
+            const isToday = isSameDay(date, today);
 
-          return (
-            <TouchableOpacity
-              key={day}
-              disabled={isPast}
-              onPress={() => onSelectDate(format(date, "yyyy-MM-dd"))}
-              className="flex-1 aspect-square items-center justify-center"
-              activeOpacity={0.7}
-            >
-              <View
-                className="h-9 w-9 items-center justify-center rounded-full"
-                style={{
-                  backgroundColor:
-                    isCheckIn || isCheckOut ? "#B8860B"
-                    : isInRange ? "#FFF0EC"
-                    : "transparent",
-                }}
+            return (
+              <TouchableOpacity
+                key={day}
+                disabled={isPast}
+                accessibilityRole="button"
+                accessibilityLabel={format(date, "EEEE, MMMM d, yyyy")}
+                accessibilityState={{ selected: isSelected, disabled: isPast }}
+                onPress={() => onSelectDate(format(date, "yyyy-MM-dd"))}
+                className="items-center justify-center"
+                style={[DAY_COLUMN, { minHeight: 44 }]}
+                activeOpacity={0.7}
               >
-                <Text
-                  className="text-sm"
+                <View
+                  className="min-h-9 w-full max-w-9 items-center justify-center rounded-full"
                   style={{
-                    fontFamily: isCheckIn || isCheckOut || isToday
-                      ? "PlusJakartaSans-SemiBold" : "Inter-Regular",
-                    color: isPast ? "#CBD5E1"
-                      : isCheckIn || isCheckOut ? "#fff"
-                      : isInRange ? "#B8860B"
-                      : isToday ? "#1A3A6B"
-                      : "#334155",
+                    backgroundColor:
+                      isSelected ? "#B8860B"
+                      : isInRange ? "#FFF0EC"
+                      : "transparent",
                   }}
                 >
-                  {day}
-                </Text>
-              </View>
-            </TouchableOpacity>
-          );
-        })}
-      </View>
+                  <Text
+                    className="text-sm"
+                    style={{
+                      fontFamily: isSelected || isToday
+                        ? "PlusJakartaSans-SemiBold" : "Inter-Regular",
+                      color: isPast ? "#CBD5E1"
+                        : isSelected ? "#fff"
+                        : isInRange ? "#B8860B"
+                        : isToday ? "#1A3A6B"
+                        : "#334155",
+                    }}
+                  >
+                    {day}
+                  </Text>
+                </View>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      ))}
     </View>
   );
 }
@@ -177,12 +192,12 @@ export default function BookingFormScreen() {
   const handleDateSelect = (date: string) => {
     if (selectingDate === "checkIn") {
       setCheckIn(date);
-      if (isBefore(new Date(checkOut), addDays(new Date(date), 1))) {
-        setCheckOut(format(addDays(new Date(date), 1), "yyyy-MM-dd"));
+      if (isBefore(parseISO(checkOut), addDays(parseISO(date), 1))) {
+        setCheckOut(format(addDays(parseISO(date), 1), "yyyy-MM-dd"));
       }
       setSelectingDate("checkOut");
     } else {
-      if (isBefore(new Date(date), new Date(checkIn))) {
+      if (isBefore(parseISO(date), parseISO(checkIn))) {
         setCheckIn(date);
       } else {
         setCheckOut(date);
@@ -251,10 +266,10 @@ export default function BookingFormScreen() {
                 Check-in
               </Text>
               <Text className="mt-1 text-base text-neutral-900" style={{ fontFamily: "PlusJakartaSans-SemiBold" }}>
-                {format(new Date(checkIn), "MMM d")}
+                {format(parseISO(checkIn), "MMM d")}
               </Text>
               <Text className="text-xs" style={{ fontFamily: "Inter-Regular", color: "#94A3B8" }}>
-                {format(new Date(checkIn), "EEE, yyyy")}
+                {format(parseISO(checkIn), "EEE, yyyy")}
               </Text>
             </TouchableOpacity>
 
@@ -277,10 +292,10 @@ export default function BookingFormScreen() {
                 Check-out
               </Text>
               <Text className="mt-1 text-base text-neutral-900" style={{ fontFamily: "PlusJakartaSans-SemiBold" }}>
-                {format(new Date(checkOut), "MMM d")}
+                {format(parseISO(checkOut), "MMM d")}
               </Text>
               <Text className="text-xs" style={{ fontFamily: "Inter-Regular", color: "#94A3B8" }}>
-                {format(new Date(checkOut), "EEE, yyyy")}
+                {format(parseISO(checkOut), "EEE, yyyy")}
               </Text>
             </TouchableOpacity>
           </View>
