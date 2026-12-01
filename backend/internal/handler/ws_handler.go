@@ -108,10 +108,13 @@ func (h *Hub) Unregister(userID string, conn *websocket.Conn) {
 // Individual write errors are ignored so one bad connection does not stop others.
 func (h *Hub) Broadcast(userID string, msg []byte) {
 	h.mu.RLock()
-	entries := h.clients[userID]
+	entries := make([]*connEntry, 0, len(h.clients[userID]))
+	for e := range h.clients[userID] {
+		entries = append(entries, e)
+	}
 	h.mu.RUnlock()
 
-	for e := range entries {
+	for _, e := range entries {
 		_ = e.write(msg)
 	}
 }
