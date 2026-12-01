@@ -7,11 +7,12 @@ export interface Hotel {
   readonly country: string;
   readonly latitude: number;
   readonly longitude: number;
-  readonly rating: number;
-  readonly reviewCount: number;
+  readonly rating?: number;
+  readonly reviewCount?: number;
+  readonly starRating?: number;
   readonly images: readonly string[];
   readonly amenities: readonly string[];
-  readonly priceRange: PriceRange;
+  readonly priceRange?: PriceRange;
   readonly ownerId: string;
   readonly status: HotelStatus;
   readonly createdAt: string;
@@ -32,11 +33,11 @@ export interface Room {
   readonly name: string;
   readonly description: string;
   readonly capacity: number;
-  readonly pricePerNight: number;
+  readonly pricePerNight?: number;
   readonly currency: string;
   readonly images: readonly string[];
   readonly amenities: readonly string[];
-  readonly isAvailable: boolean;
+  readonly isActive: boolean;
 }
 
 export interface HotelSearchParams {

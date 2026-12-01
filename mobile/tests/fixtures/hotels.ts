@@ -1,0 +1,32 @@
+export const hotelResponse = {
+  id: 1,
+  owner_id: "493ea660-060c-4cc2-9b97-29ea0bc3fc02",
+  name: "Lantern House",
+  location: "Da Nang",
+  address: "42 Riverside",
+  city: "Da Nang",
+  country: "Vietnam",
+  latitude: 16.06,
+  longitude: 108.23,
+  amenities: [],
+  images: [],
+  star_rating: 4,
+  status: "approved",
+  description: "",
+  created_at: "2026-01-01T00:00:00Z",
+  updated_at: "2026-01-02T00:00:00Z",
+};
+
+export const roomResponse = {
+  id: 13,
+  hotel_id: 1,
+  name: "River View King",
+  description: "",
+  capacity: 2,
+  price_per_night: 129,
+  amenities: [],
+  images: [],
+  is_active: true,
+  created_at: "2026-01-01T00:00:00Z",
+  updated_at: "2026-01-02T00:00:00Z",
+};

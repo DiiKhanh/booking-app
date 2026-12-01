@@ -16,7 +16,7 @@ import Animated, { FadeInDown } from "react-native-reanimated";
 
 import { Badge, Skeleton } from "@/components/ui";
 import { useHotelDetail, useHotelRooms } from "@/hooks/useHotels";
-import { formatCurrency, formatRating } from "@/utils/format";
+import { formatCurrency } from "@/utils/format";
 import type { Room } from "@/types";
 
 // Deterministic gradient per hotel (based on id hash)
@@ -33,26 +33,24 @@ function getGradient(id: string): readonly [string, string] {
   return HOTEL_GRADIENTS[hash % HOTEL_GRADIENTS.length]!;
 }
 
-function RatingBadge({ rating }: { rating: number }) {
+function RatingBadge({ stars }: { stars: number }) {
   return (
     <View style={styles.ratingBadge}>
       <Ionicons name="star" size={13} color="#F59E0B" />
-      <Text style={styles.ratingValue}>{formatRating(rating)}</Text>
+      <Text style={styles.ratingValue}>{stars}-star hotel</Text>
     </View>
   );
 }
 
 function RoomCard({
   room,
-  hotelName,
-  hotelId,
   onBook,
 }: {
   room: Room;
-  hotelName: string;
-  hotelId: string;
   onBook: (room: Room) => void;
 }) {
+  const price = room.pricePerNight;
+
   return (
     <Animated.View entering={FadeInDown.duration(400)}>
       <View style={styles.roomCard}>
@@ -86,19 +84,21 @@ function RoomCard({
           ) : null}
 
           <View style={styles.roomPriceRow}>
-            <View>
-              <Text style={styles.roomPrice}>
-                {formatCurrency(room.pricePerNight, room.currency)}
-              </Text>
-              <Text style={styles.roomPerNight}>per night</Text>
-            </View>
-            <TouchableOpacity
-              style={styles.bookBtn}
-              activeOpacity={0.8}
-              onPress={() => onBook(room)}
-            >
-              <Text style={styles.bookBtnText}>Book Now</Text>
-            </TouchableOpacity>
+            {price !== undefined && (
+              <View>
+                <Text style={styles.roomPrice}>{formatCurrency(price, room.currency)}</Text>
+                <Text style={styles.roomPerNight}>per night</Text>
+              </View>
+            )}
+            {room.isActive && price !== undefined && (
+              <TouchableOpacity
+                style={styles.bookBtn}
+                activeOpacity={0.8}
+                onPress={() => onBook(room)}
+              >
+                <Text style={styles.bookBtnText}>Book Now</Text>
+              </TouchableOpacity>
+            )}
           </View>
         </View>
       </View>
@@ -112,11 +112,18 @@ export default function HotelDetailScreen() {
   const insets = useSafeAreaInsets();
 
   const { data: hotel, isLoading } = useHotelDetail(id);
-  const { data: rooms, isLoading: roomsLoading } = useHotelRooms(id);
+  const { data: rooms, isLoading: roomsLoading, isError: roomsFailed } = useHotelRooms(id);
+  const lowestRate = rooms?.reduce<{ price: number; room: Room } | undefined>((lowest, room) => {
+    const price = room.pricePerNight;
+    if (!room.isActive || price === undefined || (lowest && price >= lowest.price)) return lowest;
+    return { price, room };
+  }, undefined);
+  const fromPrice = lowestRate && formatCurrency(lowestRate.price, lowestRate.room.currency);
 
   const gradient = getGradient(id ?? "0");
 
   const handleBook = (room: Room) => {
+    if (room.pricePerNight === undefined) return;
     router.push({
       pathname: `/(guest)/(home)/booking/${room.id}`,
       params: {
@@ -132,9 +139,8 @@ export default function HotelDetailScreen() {
 
   const handleShare = async () => {
     if (!hotel) return;
-    await Share.share({
-      message: `Check out ${hotel.name} on StayEase — from ${formatCurrency(hotel.priceRange.min, "USD")}/night`,
-    });
+    const message = `Check out ${hotel.name} on StayEase`;
+    await Share.share({ message: fromPrice ? `${message} from ${fromPrice}/night` : message });
   };
 
   if (isLoading) {
@@ -166,8 +172,6 @@ export default function HotelDetailScreen() {
       </View>
     );
   }
-
-  const minPrice = hotel.priceRange.min;
 
   return (
     <View style={styles.root}>
@@ -225,12 +229,11 @@ export default function HotelDetailScreen() {
           </View>
 
           {/* Hero bottom info */}
-          <View style={styles.heroBottom}>
-            <RatingBadge rating={hotel.rating} />
-            <Text style={styles.heroReviewText}>
-              {hotel.reviewCount.toLocaleString()} reviews
-            </Text>
-          </View>
+          {hotel.starRating !== undefined && (
+            <View style={styles.heroBottom}>
+              <RatingBadge stars={hotel.starRating} />
+            </View>
+          )}
         </View>
 
         {/* ── Pull-up Content Card ── */}
@@ -240,29 +243,8 @@ export default function HotelDetailScreen() {
           <View style={styles.locationRow}>
             <Ionicons name="location-outline" size={15} color="#94A3B8" />
             <Text style={styles.locationText} numberOfLines={1}>
-              {hotel.address}, {hotel.city}, {hotel.country}
+              {[hotel.address, hotel.city, hotel.country].filter(Boolean).join(", ")}
             </Text>
-          </View>
-
-          {/* Quick stats row */}
-          <View style={styles.statsRow}>
-            <View style={styles.statItem}>
-              <Ionicons name="star" size={18} color="#F59E0B" />
-              <Text style={styles.statValue}>{formatRating(hotel.rating)}</Text>
-              <Text style={styles.statLabel}>Rating</Text>
-            </View>
-            <View style={styles.statDivider} />
-            <View style={styles.statItem}>
-              <Ionicons name="chatbubble-outline" size={18} color="#94A3B8" />
-              <Text style={styles.statValue}>{hotel.reviewCount}</Text>
-              <Text style={styles.statLabel}>Reviews</Text>
-            </View>
-            <View style={styles.statDivider} />
-            <View style={styles.statItem}>
-              <Ionicons name="bed-outline" size={18} color="#94A3B8" />
-              <Text style={styles.statValue}>{rooms?.length ?? "—"}</Text>
-              <Text style={styles.statLabel}>Rooms</Text>
-            </View>
           </View>
 
           {/* Amenities */}
@@ -311,21 +293,21 @@ export default function HotelDetailScreen() {
                   <Skeleton key={i} height={140} borderRadius={16} />
                 ))}
               </View>
-            ) : (rooms ?? []).length === 0 ? (
+            ) : roomsFailed && !rooms ? (
+              <Text style={styles.emptyRoomsText}>Couldn’t load rooms</Text>
+            ) : !rooms?.length ? (
               <View style={styles.emptyRooms}>
                 <Ionicons name="bed-outline" size={36} color="#CBD5E1" />
                 <Text style={styles.emptyRoomsText}>
-                  No rooms available for selected dates
+                  No rooms listed
                 </Text>
               </View>
             ) : (
               <View style={{ gap: 12 }}>
-                {(rooms ?? []).map((room) => (
+                {rooms.map((room) => (
                   <RoomCard
                     key={room.id}
                     room={room}
-                    hotelName={hotel.name}
-                    hotelId={hotel.id}
                     onBook={handleBook}
                   />
                 ))}
@@ -335,30 +317,25 @@ export default function HotelDetailScreen() {
         </View>
       </ScrollView>
 
-      {/* ── Sticky Bottom Bar ── */}
-      <View
-        style={[styles.stickyBar, { paddingBottom: insets.bottom + 12 }]}
-      >
-        <View>
-          <Text style={styles.stickyPriceLabel}>From</Text>
-          <View style={styles.stickyPriceRow}>
-            <Text style={styles.stickyPrice}>
-              {formatCurrency(minPrice, hotel.priceRange.currency ?? "USD")}
-            </Text>
-            <Text style={styles.stickyPerNight}>/night</Text>
+      {lowestRate && fromPrice && (
+        <View style={[styles.stickyBar, { paddingBottom: insets.bottom + 12 }]}>
+          <View>
+            <Text style={styles.stickyPriceLabel}>From</Text>
+            <View style={styles.stickyPriceRow}>
+              <Text style={styles.stickyPrice}>{fromPrice}</Text>
+              <Text style={styles.stickyPerNight}>/night</Text>
+            </View>
           </View>
+          <TouchableOpacity
+            style={styles.stickyBookBtn}
+            activeOpacity={0.85}
+            onPress={() => handleBook(lowestRate.room)}
+          >
+            <Text style={styles.stickyBookBtnText}>Select Room</Text>
+            <Ionicons name="chevron-forward" size={16} color="#fff" />
+          </TouchableOpacity>
         </View>
-        <TouchableOpacity
-          style={styles.stickyBookBtn}
-          activeOpacity={0.85}
-          onPress={() => {
-            if (rooms && rooms.length > 0) handleBook(rooms[0]!);
-          }}
-        >
-          <Text style={styles.stickyBookBtnText}>Select Room</Text>
-          <Ionicons name="chevron-forward" size={16} color="#fff" />
-        </TouchableOpacity>
-      </View>
+      )}
     </View>
   );
 }
@@ -419,11 +396,6 @@ const styles = StyleSheet.create({
     fontFamily: "Inter-Medium",
     fontSize: 13,
   },
-  heroReviewText: {
-    color: "rgba(255,255,255,0.75)",
-    fontFamily: "Inter-Regular",
-    fontSize: 12,
-  },
   contentCard: {
     backgroundColor: "#FFFFFF",
     borderTopLeftRadius: 24,
@@ -451,34 +423,6 @@ const styles = StyleSheet.create({
     color: "#64748B",
     fontFamily: "Inter-Regular",
     flex: 1,
-  },
-  statsRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-around",
-    backgroundColor: "#F8FAFC",
-    borderRadius: 16,
-    paddingVertical: 16,
-    marginBottom: 24,
-  },
-  statItem: {
-    alignItems: "center",
-    gap: 4,
-  },
-  statValue: {
-    fontSize: 15,
-    color: "#0F172A",
-    fontFamily: "PlusJakartaSans-SemiBold",
-  },
-  statLabel: {
-    fontSize: 11,
-    color: "#94A3B8",
-    fontFamily: "Inter-Regular",
-  },
-  statDivider: {
-    width: 1,
-    height: 36,
-    backgroundColor: "#E2E8F0",
   },
   section: {
     marginBottom: 28,

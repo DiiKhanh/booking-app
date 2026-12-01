@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef, useEffect } from "react";
+import { useState, useRef, useEffect } from "react";
 import {
   View,
   Text,
@@ -8,24 +8,21 @@ import {
   Modal,
   ScrollView,
   ActivityIndicator,
-  Platform,
 } from "react-native";
 import { useRouter, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
-import Animated, { FadeIn, FadeInDown, SlideInRight } from "react-native-reanimated";
+import Animated, { FadeIn } from "react-native-reanimated";
 
 import { HotelCard } from "@/components/hotel/HotelCard";
 import { Button } from "@/components/ui";
 import { useSearch } from "@/hooks/useSearch";
 import { useSearchHotels } from "@/hooks/useHotels";
-import type { Hotel } from "@/types";
 
 // --- Constants ---
 const SORT_OPTIONS = [
-  { value: "rating", label: "Top Rated" },
+  { value: "rating", label: "Best Match" },
   { value: "price", label: "Lowest Price" },
-  { value: "distance", label: "Nearest" },
 ] as const;
 
 const AMENITY_OPTIONS = [
@@ -41,108 +38,8 @@ const PRICE_PRESETS = [
   { label: "$300+", min: 300, max: undefined },
 ];
 
-// ─── Mock Data (fallback) ──────────────────────────────────────────────
-const MOCK_HOTELS: Hotel[] = [
-  {
-    id: "1",
-    name: "Grand Palace Hotel",
-    description: "Luxury hotel in the heart of the city",
-    address: "123 Main Street",
-    city: "Ho Chi Minh City",
-    country: "Vietnam",
-    latitude: 10.7769,
-    longitude: 106.7009,
-    rating: 4.8,
-    reviewCount: 2840,
-    images: [],
-    amenities: ["WiFi", "Pool", "Spa", "Restaurant"],
-    priceRange: { min: 165, max: 420, currency: "USD" },
-    ownerId: "o1",
-    status: "approved",
-    createdAt: "2024-01-01",
-    updatedAt: "2025-01-01",
-  },
-  {
-    id: "2",
-    name: "Sunrise Beach Resort",
-    description: "Beachfront resort with stunning ocean views",
-    address: "456 Beach Road",
-    city: "Da Nang",
-    country: "Vietnam",
-    latitude: 16.0544,
-    longitude: 108.2022,
-    rating: 4.6,
-    reviewCount: 1520,
-    images: [],
-    amenities: ["WiFi", "Beach Access", "Pool", "Bar"],
-    priceRange: { min: 89, max: 250, currency: "USD" },
-    ownerId: "o2",
-    status: "approved",
-    createdAt: "2024-01-01",
-    updatedAt: "2025-01-01",
-  },
-  {
-    id: "3",
-    name: "Mountain View Inn",
-    description: "Cozy inn with breathtaking mountain views",
-    address: "789 Mountain Road",
-    city: "Da Lat",
-    country: "Vietnam",
-    latitude: 11.9404,
-    longitude: 108.4583,
-    rating: 4.4,
-    reviewCount: 890,
-    images: [],
-    amenities: ["WiFi", "Restaurant", "Parking"],
-    priceRange: { min: 45, max: 120, currency: "USD" },
-    ownerId: "o3",
-    status: "approved",
-    createdAt: "2024-01-01",
-    updatedAt: "2025-01-01",
-  },
-  {
-    id: "4",
-    name: "The Royal Saigon",
-    description: "5-star luxury in Saigon's finest district",
-    address: "10 Dong Khoi",
-    city: "Ho Chi Minh City",
-    country: "Vietnam",
-    latitude: 10.7769,
-    longitude: 106.7010,
-    rating: 4.9,
-    reviewCount: 4200,
-    images: [],
-    amenities: ["WiFi", "Pool", "Spa", "Gym", "Restaurant", "Bar"],
-    priceRange: { min: 280, max: 850, currency: "USD" },
-    ownerId: "o4",
-    status: "approved",
-    createdAt: "2024-01-01",
-    updatedAt: "2025-01-01",
-  },
-  {
-    id: "5",
-    name: "Hoi An Riverside",
-    description: "Charming boutique hotel by the river",
-    address: "22 Thu Bon River",
-    city: "Hoi An",
-    country: "Vietnam",
-    latitude: 15.8801,
-    longitude: 108.3380,
-    rating: 4.7,
-    reviewCount: 1180,
-    images: [],
-    amenities: ["WiFi", "Pool", "Restaurant", "Room Service"],
-    priceRange: { min: 72, max: 180, currency: "USD" },
-    ownerId: "o5",
-    status: "approved",
-    createdAt: "2024-01-01",
-    updatedAt: "2025-01-01",
-  },
-];
-
 // ─── Filter Sheet Component ─────────────────────────────────────────────
 interface FilterSheetProps {
-  visible: boolean;
   onClose: () => void;
   sortBy: string;
   setSortBy: (v: "price" | "rating" | "distance") => void;
@@ -156,14 +53,16 @@ interface FilterSheetProps {
 }
 
 function FilterSheet({
-  visible, onClose, sortBy, setSortBy,
+  onClose, sortBy, setSortBy,
   priceMin, priceMax, setPriceRange,
   amenities, setAmenities,
   onReset, onApply,
 }: FilterSheetProps) {
   const insets = useSafeAreaInsets();
   const [localAmenities, setLocalAmenities] = useState<string[]>([...amenities]);
-  const [localPricePreset, setLocalPricePreset] = useState(0);
+  const [localPricePreset, setLocalPricePreset] = useState(() =>
+    Math.max(0, PRICE_PRESETS.findIndex((preset) => preset.min === priceMin && preset.max === priceMax))
+  );
 
   const toggleAmenity = (a: string) => {
     setLocalAmenities((prev) =>
@@ -180,7 +79,6 @@ function FilterSheet({
 
   return (
     <Modal
-      visible={visible}
       animationType="slide"
       transparent
       onRequestClose={onClose}
@@ -349,41 +247,33 @@ export default function SearchScreen() {
     resetFilters,
   } = useSearch();
 
-  const [localQuery, setLocalQuery] = useState(query ?? "");
+  const [localQuery, setLocalQuery] = useState(params.query ?? query);
   const [filterVisible, setFilterVisible] = useState(false);
-  const [hasSearched, setHasSearched] = useState(false);
 
-  // Propagate incoming params
   useEffect(() => {
-    if (params.query && params.query !== localQuery) {
-      setLocalQuery(params.query);
-      setQuery(params.query);
-      setHasSearched(true);
-    }
-  }, [params.query]);
+    if (!params.query) return;
+    setLocalQuery(params.query);
+    setQuery(params.query.trim());
+  }, [params.query, setQuery]);
 
   const searchParams = {
-    query: localQuery,
+    query,
     priceMin,
     priceMax,
     amenities: amenities.length ? amenities : undefined,
-    sortBy: sortBy as "price" | "rating" | "distance",
+    sortBy,
     limit: 20,
   };
 
-  const { data, isLoading, isFetching } = useSearchHotels(
-    searchParams,
-    hasSearched && localQuery.length > 1
-  );
+  const { data, isPending, isFetching, isError, refetch } = useSearchHotels(searchParams, !!query);
+  const hotels = data?.data ?? [];
 
-  const hotels = data?.data ?? (hasSearched ? MOCK_HOTELS : []);
-
-  const handleSearch = useCallback(() => {
-    if (localQuery.trim().length < 1) return;
-    setQuery(localQuery);
-    setHasSearched(true);
+  const handleSearch = () => {
+    const submittedQuery = localQuery.trim();
+    if (!submittedQuery) return;
+    setQuery(submittedQuery);
     inputRef.current?.blur();
-  }, [localQuery, setQuery]);
+  };
 
   const activeFilterCount =
     (amenities.length > 0 ? 1 : 0) +
@@ -425,7 +315,6 @@ export default function SearchScreen() {
                 onPress={() => {
                   setLocalQuery("");
                   setQuery("");
-                  setHasSearched(false);
                 }}
               >
                 <Ionicons name="close-circle" size={18} color="#94A3B8" />
@@ -507,7 +396,7 @@ export default function SearchScreen() {
       </View>
 
       {/* ── Content ── */}
-      {!hasSearched ? (
+      {!query ? (
         // Empty state before search
         <Animated.View entering={FadeIn} className="flex-1 items-center justify-center px-6">
           <View
@@ -543,7 +432,6 @@ export default function SearchScreen() {
                 onPress={() => {
                   setLocalQuery(dest);
                   setQuery(dest);
-                  setHasSearched(true);
                 }}
                 className="mb-2 flex-row items-center rounded-xl bg-white px-4 py-3"
                 style={{
@@ -566,60 +454,40 @@ export default function SearchScreen() {
             ))}
           </View>
         </Animated.View>
+      ) : isPending || (isError && isFetching) ? (
+        <View className="flex-1 items-center justify-center gap-3 px-6" accessibilityLiveRegion="polite">
+          <ActivityIndicator color="#B8860B" />
+          <Text className="text-sm text-neutral-600">Searching...</Text>
+        </View>
+      ) : isError ? (
+        <View className="flex-1 items-center justify-center gap-3 px-6" accessibilityLiveRegion="polite">
+          <Text className="text-base text-neutral-900">Couldn’t load hotels</Text>
+          <Button title="Try again" onPress={() => void refetch()} />
+        </View>
       ) : (
         <FlatList
           data={hotels}
-          keyExtractor={(h) => h.id}
+          keyExtractor={(hotel) => hotel.id}
           contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 100 }}
           showsVerticalScrollIndicator={false}
-          ListHeaderComponent={
-            <View className="mb-4 flex-row items-center justify-between">
-              <Text
-                className="text-sm text-neutral-500"
-                style={{ fontFamily: "Inter-Regular" }}
-              >
-                {isLoading || isFetching ? (
-                  "Searching..."
-                ) : (
-                  `${hotels.length} hotel${hotels.length !== 1 ? "s" : ""} found`
-                )}
+          ListHeaderComponent={hotels.length > 0 ? (
+            <Text className="mb-4 text-sm text-neutral-500">
+              {hotels.length} hotel{hotels.length !== 1 ? "s" : ""} found
+            </Text>
+          ) : null}
+          ListEmptyComponent={
+            <View className="items-center py-16" accessibilityLiveRegion="polite">
+              <Ionicons name="search-outline" size={48} color="#CBD5E1" />
+              <Text className="mt-4 text-base text-neutral-900">No hotels found</Text>
+              <Text className="mt-2 text-center text-sm text-neutral-600">
+                Try another destination or hotel name.
               </Text>
-              {(isLoading || isFetching) && (
-                <ActivityIndicator size="small" color="#B8860B" />
+              {activeFilterCount > 0 && (
+                <TouchableOpacity onPress={resetFilters} className="mt-4" accessibilityRole="button">
+                  <Text className="text-sm text-primary-500">Clear filters</Text>
+                </TouchableOpacity>
               )}
             </View>
-          }
-          ListEmptyComponent={
-            !isLoading ? (
-              <View className="items-center py-16">
-                <Ionicons name="search-outline" size={48} color="#CBD5E1" />
-                <Text
-                  className="mt-4 text-base"
-                  style={{ fontFamily: "PlusJakartaSans-SemiBold", color: "#94A3B8" }}
-                >
-                  No hotels found
-                </Text>
-                <Text
-                  className="mt-2 text-center text-sm"
-                  style={{ fontFamily: "Inter-Regular", color: "#CBD5E1" }}
-                >
-                  Try adjusting your search or filters
-                </Text>
-                <TouchableOpacity
-                  onPress={() => {
-                    resetFilters();
-                  }}
-                  className="mt-4"
-                >
-                  <Text
-                    className="text-sm"
-                    style={{ fontFamily: "Inter-Medium", color: "#B8860B" }}
-                  >
-                    Clear Filters
-                  </Text>
-                </TouchableOpacity>
-              </View>
-            ) : null
           }
           renderItem={({ item, index }) => (
             <HotelCard hotel={item} index={index} variant="horizontal" />
@@ -628,22 +496,23 @@ export default function SearchScreen() {
       )}
 
       {/* Filter Sheet */}
-      <FilterSheet
-        visible={filterVisible}
-        onClose={() => setFilterVisible(false)}
-        sortBy={sortBy ?? "rating"}
-        setSortBy={setSortBy}
-        priceMin={priceMin}
-        priceMax={priceMax}
-        setPriceRange={setPriceRange}
-        amenities={amenities}
-        setAmenities={setAmenities}
-        onReset={() => {
-          resetFilters();
-          setFilterVisible(false);
-        }}
-        onApply={() => setFilterVisible(false)}
-      />
+      {filterVisible && (
+        <FilterSheet
+          onClose={() => setFilterVisible(false)}
+          sortBy={sortBy}
+          setSortBy={setSortBy}
+          priceMin={priceMin}
+          priceMax={priceMax}
+          setPriceRange={setPriceRange}
+          amenities={amenities}
+          setAmenities={setAmenities}
+          onReset={() => {
+            resetFilters();
+            setFilterVisible(false);
+          }}
+          onApply={() => setFilterVisible(false)}
+        />
+      )}
     </View>
   );
 }

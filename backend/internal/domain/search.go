@@ -11,8 +11,10 @@ const (
 )
 
 // SearchParams holds all query parameters for the hotel search endpoint.
-// Lat and Lng are required; all other fields are optional filters.
+// A search requires text, a coordinate pair, or both.
 type SearchParams struct {
+	Query string `json:",omitempty"`
+
 	// Geo filter — both required for geo search.
 	Lat      *float64
 	Lng      *float64

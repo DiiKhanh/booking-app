@@ -48,5 +48,5 @@ export const useSearchStore = create<SearchStore>()((set) => ({
   setAmenities: (amenities) => set({ amenities }),
   setMapBounds: (mapBounds) => set({ mapBounds }),
   setSortBy: (sortBy) => set({ sortBy }),
-  resetFilters: () => set(initialState),
+  resetFilters: () => set({ priceMin: undefined, priceMax: undefined, amenities: [], sortBy: "rating" }),
 }));

@@ -1,8 +1,8 @@
 package repository
 
 import (
-	esinfra "booking-app/internal/infrastructure/elasticsearch"
 	"booking-app/internal/domain"
+	esinfra "booking-app/internal/infrastructure/elasticsearch"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -38,7 +38,7 @@ func (r *ESSearchRepo) DeleteHotel(ctx context.Context, id int) error {
 	return esinfra.DeleteHotel(ctx, r.client, id)
 }
 
-// SearchHotels builds a geo-distance + filter query and returns matching hotels.
+// SearchHotels returns hotels matching the text, geo distance, and filters supplied.
 func (r *ESSearchRepo) SearchHotels(ctx context.Context, params domain.SearchParams) ([]*domain.Hotel, int, error) {
 	query := buildSearchQuery(params)
 	body, err := json.Marshal(query)
@@ -76,8 +76,13 @@ func buildSearchQuery(params domain.SearchParams) map[string]interface{} {
 		},
 	}
 
-	filters := []interface{}{
-		map[string]interface{}{
+	if params.Query != "" {
+		must = append(must, textSearchClause(params.Query))
+	}
+
+	filters := []interface{}{}
+	if params.Lat != nil && params.Lng != nil {
+		filters = append(filters, map[string]interface{}{
 			"geo_distance": map[string]interface{}{
 				"distance": fmt.Sprintf("%.1fkm", params.RadiusKm),
 				"geo_location": map[string]interface{}{
@@ -85,7 +90,7 @@ func buildSearchQuery(params domain.SearchParams) map[string]interface{} {
 					"lon": *params.Lng,
 				},
 			},
-		},
+		})
 	}
 
 	if params.PriceMin != nil || params.PriceMax != nil {
@@ -111,16 +116,43 @@ func buildSearchQuery(params domain.SearchParams) map[string]interface{} {
 		})
 	}
 
-	sort := buildSortClause(params)
-
-	return map[string]interface{}{
+	query := map[string]interface{}{
 		"query": map[string]interface{}{
 			"bool": map[string]interface{}{
 				"must":   must,
 				"filter": filters,
 			},
 		},
-		"sort": sort,
+	}
+	if sort := buildSortClause(params); len(sort) > 0 {
+		query["sort"] = sort
+	}
+	return query
+}
+
+func textSearchClause(query string) map[string]interface{} {
+	matches := []interface{}{
+		map[string]interface{}{
+			"multi_match": map[string]interface{}{
+				"query":  query,
+				"type":   "phrase_prefix",
+				"fields": []string{"name^2", "location"},
+			},
+		},
+	}
+	// The existing index maps city and country as keyword fields.
+	for _, field := range []string{"city", "country"} {
+		matches = append(matches, map[string]interface{}{
+			"term": map[string]interface{}{
+				field: map[string]interface{}{"value": query, "case_insensitive": true},
+			},
+		})
+	}
+	return map[string]interface{}{
+		"bool": map[string]interface{}{
+			"should":               matches,
+			"minimum_should_match": 1,
+		},
 	}
 }
 
@@ -131,6 +163,9 @@ func buildSortClause(params domain.SearchParams) []interface{} {
 				"min_price": map[string]interface{}{"order": "asc"},
 			},
 		}
+	}
+	if params.Lat == nil || params.Lng == nil {
+		return nil // Keep Elasticsearch relevance ordering for text-only search.
 	}
 	// Default: sort by distance.
 	return []interface{}{
@@ -148,7 +183,9 @@ func buildSortClause(params domain.SearchParams) []interface{} {
 }
 
 // parseSearchResponse decodes the Elasticsearch search response into domain.Hotel slice.
-func parseSearchResponse(body interface{ Read(p []byte) (n int, err error) }) ([]*domain.Hotel, int, error) {
+func parseSearchResponse(body interface {
+	Read(p []byte) (n int, err error)
+}) ([]*domain.Hotel, int, error) {
 	var esResp struct {
 		Hits struct {
 			Total struct {
