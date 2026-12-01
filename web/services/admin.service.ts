@@ -1,14 +1,46 @@
-import { apiClient } from "./api";
-import type { Hotel, HotelStatus } from "@/types/hotel.types";
+import { apiClient, mapApiList } from "./api";
+import type { Hotel, HotelStatus, PendingHotel } from "@/types/hotel.types";
 import type { User, UserRole } from "@/types/user.types";
-import type { ApiResponse, PaginatedResponse } from "@/types/api.types";
+import type { ApiListResponse, ApiResponse, PaginatedResponse } from "@/types/api.types";
+
+interface PendingHotelResponse {
+  id: number;
+  name: string;
+  address: string;
+  city: string;
+  country: string;
+  star_rating: number;
+  owner_id: string;
+  images?: string[] | null;
+  amenities?: string[] | null;
+  created_at: string;
+}
+
+interface AdminUserResponse {
+  id: string;
+  full_name: string;
+  email: string;
+  role: UserRole;
+  created_at: string;
+}
 
 export const adminService = {
   // Hotel management
   getPendingHotels: (params?: { page?: number; limit?: number }) =>
     apiClient
-      .get<PaginatedResponse<Hotel>>("/admin/hotels/pending", { params })
-      .then((r) => r.data),
+      .get<ApiListResponse<PendingHotelResponse>>("/admin/hotels/pending", { params })
+      .then(({ data }) => mapApiList(data, (hotel): PendingHotel => ({
+        id: String(hotel.id),
+        name: hotel.name,
+        address: hotel.address,
+        city: hotel.city,
+        country: hotel.country,
+        starRating: hotel.star_rating,
+        ownerId: hotel.owner_id,
+        photos: hotel.images ?? [],
+        amenities: hotel.amenities ?? [],
+        createdAt: hotel.created_at,
+      }))),
 
   getAllHotels: (params?: { page?: number; limit?: number; search?: string; status?: HotelStatus }) =>
     apiClient
@@ -31,8 +63,14 @@ export const adminService = {
   // User management
   getUsers: (params?: { page?: number; limit?: number; search?: string; role?: UserRole }) =>
     apiClient
-      .get<PaginatedResponse<User>>("/admin/users", { params })
-      .then((r) => r.data),
+      .get<ApiListResponse<AdminUserResponse>>("/admin/users", { params })
+      .then(({ data }) => mapApiList(data, (user): User => ({
+        id: user.id,
+        name: user.full_name.trim() || "Unnamed user",
+        email: user.email,
+        role: user.role,
+        createdAt: user.created_at,
+      }))),
 
   getUser: (id: string) =>
     apiClient.get<ApiResponse<User>>(`/admin/users/${id}`).then((r) => r.data),

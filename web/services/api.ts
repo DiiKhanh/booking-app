@@ -1,4 +1,5 @@
 import axios, { type AxiosError } from "axios";
+import type { ApiListResponse, PaginatedResponse } from "@/types/api.types";
 
 const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080/api/v1";
@@ -41,3 +42,18 @@ apiClient.interceptors.response.use(
     return Promise.reject(error);
   },
 );
+
+export function mapApiList<T, Item>(
+  response: ApiListResponse<T>,
+  mapItem: (item: T) => Item,
+): PaginatedResponse<Item> {
+  if (!response.success) throw new Error(response.error);
+
+  const { total, page, limit, pages } = response.meta;
+  return {
+    success: true,
+    data: response.data.map(mapItem),
+    error: null,
+    meta: { total, page, limit, totalPages: pages },
+  };
+}

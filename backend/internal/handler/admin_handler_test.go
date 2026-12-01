@@ -122,6 +122,10 @@ func sampleBooking() *domain.Booking {
 		StartDate:  time.Now(),
 		EndDate:    time.Now().Add(48 * time.Hour),
 		CreatedAt:  time.Now(),
+		GuestName:  "Fixture Guest",
+		GuestEmail: "guest@example.test",
+		HotelName:  "Fixture Hotel",
+		RoomName:   "Fixture Room",
 	}
 }
 
@@ -322,12 +326,26 @@ func TestAdminHandler_ListAllBookings_Returns200(t *testing.T) {
 	if w.Code != http.StatusOK {
 		t.Errorf("expected 200, got %d — body: %s", w.Code, w.Body.String())
 	}
-	var resp map[string]interface{}
+	var resp struct {
+		Success bool
+		Data    []map[string]any
+	}
 	if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil {
 		t.Fatalf("invalid JSON: %v", err)
 	}
-	if resp["success"] != true {
+	if !resp.Success {
 		t.Error("expected success=true")
+	}
+	if len(resp.Data) != 1 {
+		t.Fatalf("expected one booking, got %d", len(resp.Data))
+	}
+	for key, want := range map[string]string{
+		"user_id": "user-abc", "guest_name": "Fixture Guest", "guest_email": "guest@example.test",
+		"hotel_name": "Fixture Hotel", "room_name": "Fixture Room",
+	} {
+		if got := resp.Data[0][key]; got != want {
+			t.Errorf("expected %s=%q, got %v", key, want, got)
+		}
 	}
 }
 

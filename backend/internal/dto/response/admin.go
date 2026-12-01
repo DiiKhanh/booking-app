@@ -24,6 +24,10 @@ type AdminBookingResponse struct {
 	StartDate  string  `json:"start_date"`
 	EndDate    string  `json:"end_date"`
 	CreatedAt  string  `json:"created_at"`
+	GuestName  string  `json:"guest_name,omitempty"`
+	GuestEmail string  `json:"guest_email,omitempty"`
+	HotelName  string  `json:"hotel_name,omitempty"`
+	RoomName   string  `json:"room_name,omitempty"`
 }
 
 // DLQEventResponse is the public admin view of a dead-letter queue event.
@@ -68,6 +72,10 @@ func NewAdminBookingResponse(b *domain.Booking) *AdminBookingResponse {
 		StartDate:  b.StartDate.Format("2006-01-02"),
 		EndDate:    b.EndDate.Format("2006-01-02"),
 		CreatedAt:  b.CreatedAt.Format("2006-01-02T15:04:05Z07:00"),
+		GuestName:  b.GuestName,
+		GuestEmail: b.GuestEmail,
+		HotelName:  b.HotelName,
+		RoomName:   b.RoomName,
 	}
 }
 

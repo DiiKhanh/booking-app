@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test:lists": "node tests/run-management-lists.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.2.2",

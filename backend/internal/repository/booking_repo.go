@@ -146,7 +146,7 @@ func (r *BookingRepo) ListBookingsByUser(ctx context.Context, userID string, pag
 	}
 	defer rows.Close()
 
-	bookings, err := scanBookingRows(rows)
+	bookings, err := scanBookingRows(rows, false)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -228,6 +228,11 @@ func (r *BookingRepo) CancelBooking(ctx context.Context, id int, userID string) 
 	return nil
 }
 
+const bookingListColumns = `
+	b.id, b.user_id, b.room_id, b.start_date, b.end_date, b.total_price, b.status, b.created_at,
+	COALESCE(u.full_name, ''), COALESCE(u.email, ''), COALESCE(h.name, ''), COALESCE(rm.name, '')
+`
+
 // ListAllBookings returns all bookings across all users, paginated by created_at DESC.
 func (r *BookingRepo) ListAllBookings(ctx context.Context, page, limit int) ([]*domain.Booking, int, error) {
 	offset := (page - 1) * limit
@@ -238,9 +243,12 @@ func (r *BookingRepo) ListAllBookings(ctx context.Context, page, limit int) ([]*
 	}
 
 	rows, err := r.DB.QueryContext(ctx, `
-		SELECT id, user_id, room_id, start_date, end_date, total_price, status, created_at
-		FROM bookings
-		ORDER BY created_at DESC
+		SELECT `+bookingListColumns+`
+		FROM bookings b
+		LEFT JOIN users u ON u.id = b.user_id
+		LEFT JOIN rooms rm ON rm.id = b.room_id
+		LEFT JOIN hotels h ON h.id = rm.hotel_id
+		ORDER BY b.created_at DESC
 		LIMIT $1 OFFSET $2
 	`, limit, offset)
 	if err != nil {
@@ -248,7 +256,7 @@ func (r *BookingRepo) ListAllBookings(ctx context.Context, page, limit int) ([]*
 	}
 	defer rows.Close()
 
-	bookings, err := scanBookingRows(rows)
+	bookings, err := scanBookingRows(rows, true)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -289,20 +297,22 @@ func (r *BookingRepo) ListBookingsByOwner(ctx context.Context, ownerID string, s
 	var rows *sql.Rows
 	if status != "" {
 		rows, err = r.DB.QueryContext(ctx, `
-			SELECT b.id, b.user_id, b.room_id, b.start_date, b.end_date, b.total_price, b.status, b.created_at
+			SELECT `+bookingListColumns+`
 			FROM bookings b
 			JOIN rooms rm ON rm.id = b.room_id
 			JOIN hotels h ON h.id = rm.hotel_id
+			LEFT JOIN users u ON u.id = b.user_id
 			WHERE h.owner_id = $1 AND b.status = $2
 			ORDER BY b.created_at DESC
 			LIMIT $3 OFFSET $4
 		`, ownerID, status, limit, offset)
 	} else {
 		rows, err = r.DB.QueryContext(ctx, `
-			SELECT b.id, b.user_id, b.room_id, b.start_date, b.end_date, b.total_price, b.status, b.created_at
+			SELECT `+bookingListColumns+`
 			FROM bookings b
 			JOIN rooms rm ON rm.id = b.room_id
 			JOIN hotels h ON h.id = rm.hotel_id
+			LEFT JOIN users u ON u.id = b.user_id
 			WHERE h.owner_id = $1
 			ORDER BY b.created_at DESC
 			LIMIT $2 OFFSET $3
@@ -313,7 +323,7 @@ func (r *BookingRepo) ListBookingsByOwner(ctx context.Context, ownerID string, s
 	}
 	defer rows.Close()
 
-	bookings, err := scanBookingRows(rows)
+	bookings, err := scanBookingRows(rows, true)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -321,11 +331,11 @@ func (r *BookingRepo) ListBookingsByOwner(ctx context.Context, ownerID string, s
 }
 
 // scanBookingRows scans multiple booking rows into a slice.
-func scanBookingRows(rows *sql.Rows) ([]*domain.Booking, error) {
+func scanBookingRows(rows *sql.Rows, withDisplay bool) ([]*domain.Booking, error) {
 	var bookings []*domain.Booking
 	for rows.Next() {
 		b := &domain.Booking{}
-		if err := rows.Scan(
+		fields := []any{
 			&b.ID,
 			&b.UserID,
 			&b.RoomID,
@@ -334,7 +344,11 @@ func scanBookingRows(rows *sql.Rows) ([]*domain.Booking, error) {
 			&b.TotalPrice,
 			&b.Status,
 			&b.CreatedAt,
-		); err != nil {
+		}
+		if withDisplay {
+			fields = append(fields, &b.GuestName, &b.GuestEmail, &b.HotelName, &b.RoomName)
+		}
+		if err := rows.Scan(fields...); err != nil {
 			return nil, fmt.Errorf("scan booking row: %w", err)
 		}
 		bookings = append(bookings, b)

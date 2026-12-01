@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { format } from "date-fns";
+import { format, parseISO } from "date-fns";
 import {
   Search,
   SlidersHorizontal,
@@ -12,17 +12,15 @@ import {
   Clock,
   CheckCircle,
   XCircle,
-  LogIn,
-  LogOut,
   AlertCircle,
   Calendar,
   DollarSign,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ListLoadError } from "@/components/ui/list-load-error";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
   Select,
@@ -40,50 +38,29 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { bookingService } from "@/services/booking.service";
-import type { Booking, BookingStatus } from "@/types/booking.types";
+import type { BookingListStatus } from "@/types/booking.types";
 
-const MOCK_BOOKINGS: Booking[] = [
-  { id: "b1", roomId: "r1", hotelId: "h1", hotelName: "Grand Palace Hotel", roomName: "Deluxe Suite", guest: { id: "g1", name: "John Smith", email: "john@example.com", phone: "+84901234567" }, checkIn: "2026-03-01", checkOut: "2026-03-05", nights: 4, guests: 2, totalAmount: 660, status: "confirmed", createdAt: "2026-02-15T10:30:00Z", updatedAt: "2026-02-15T10:30:00Z" },
-  { id: "b2", roomId: "r2", hotelId: "h1", hotelName: "Grand Palace Hotel", roomName: "Executive Suite", guest: { id: "g2", name: "Sarah Lee", email: "sarah@example.com", phone: "+84907654321" }, checkIn: "2026-03-10", checkOut: "2026-03-14", nights: 4, guests: 2, totalAmount: 1280, status: "pending", createdAt: "2026-02-20T09:00:00Z", updatedAt: "2026-02-20T09:00:00Z" },
-  { id: "b3", roomId: "r3", hotelId: "h2", hotelName: "Sunrise Beach Resort", roomName: "Ocean View", guest: { id: "g3", name: "David Nguyen", email: "david@example.com", phone: "+84912345678" }, checkIn: "2026-02-28", checkOut: "2026-03-02", nights: 2, guests: 2, totalAmount: 178, status: "checked_in", createdAt: "2026-02-10T14:00:00Z", updatedAt: "2026-02-28T14:00:00Z" },
-  { id: "b4", roomId: "r4", hotelId: "h3", hotelName: "Mountain View Lodge", roomName: "Standard Room", guest: { id: "g4", name: "Emily Chen", email: "emily@example.com", phone: "+84923456789" }, checkIn: "2026-02-20", checkOut: "2026-02-24", nights: 4, guests: 1, totalAmount: 660, status: "checked_out", createdAt: "2026-02-01T11:00:00Z", updatedAt: "2026-02-24T12:00:00Z" },
-  { id: "b5", roomId: "r5", hotelId: "h1", hotelName: "Grand Palace Hotel", roomName: "Standard Twin", guest: { id: "g5", name: "Michael Wang", email: "michael@example.com", phone: "+84934567890" }, checkIn: "2026-03-20", checkOut: "2026-03-23", nights: 3, guests: 2, totalAmount: 267, status: "cancelled", createdAt: "2026-02-18T16:00:00Z", updatedAt: "2026-02-22T10:00:00Z" },
-  { id: "b6", roomId: "r6", hotelId: "h2", hotelName: "Sunrise Beach Resort", roomName: "Deluxe Pool View", guest: { id: "g6", name: "Anna Tran", email: "anna@example.com", phone: "+84945678901" }, checkIn: "2026-03-05", checkOut: "2026-03-08", nights: 3, guests: 2, totalAmount: 480, status: "disputed", createdAt: "2026-02-25T08:00:00Z", updatedAt: "2026-02-26T09:00:00Z" },
-];
-
-const STATUS_CONFIG: Record<BookingStatus, { label: string; icon: React.ElementType; className: string }> = {
+const STATUS_CONFIG: Record<BookingListStatus, { label: string; icon: React.ElementType; className: string }> = {
   pending: { label: "Pending", icon: Clock, className: "bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400" },
   confirmed: { label: "Confirmed", icon: CheckCircle, className: "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400" },
-  checked_in: { label: "Checked In", icon: LogIn, className: "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400" },
-  checked_out: { label: "Checked Out", icon: LogOut, className: "bg-muted text-muted-foreground" },
+  awaiting_payment: { label: "Awaiting Payment", icon: Clock, className: "bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400" },
+  processing: { label: "Processing", icon: Clock, className: "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400" },
+  failed: { label: "Failed", icon: AlertCircle, className: "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400" },
   cancelled: { label: "Cancelled", icon: XCircle, className: "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400" },
-  disputed: { label: "Disputed", icon: AlertCircle, className: "bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400" },
+  refunded: { label: "Refunded", icon: CheckCircle, className: "bg-muted text-muted-foreground" },
 };
-
-const SUMMARY = [
-  { label: "Total Bookings", value: MOCK_BOOKINGS.length, icon: BookOpen, color: "text-blue-600", bg: "bg-blue-50 dark:bg-blue-950/30" },
-  { label: "Active Today", value: MOCK_BOOKINGS.filter(b => b.status === "checked_in").length, icon: LogIn, color: "text-emerald-600", bg: "bg-emerald-50 dark:bg-emerald-950/30" },
-  { label: "Pending Review", value: MOCK_BOOKINGS.filter(b => b.status === "pending").length, icon: Clock, color: "text-amber-600", bg: "bg-amber-50 dark:bg-amber-950/30" },
-  { label: "Disputes", value: MOCK_BOOKINGS.filter(b => b.status === "disputed").length, icon: AlertCircle, color: "text-orange-600", bg: "bg-orange-50 dark:bg-orange-950/30" },
-];
 
 export default function AdminBookingsPage() {
   const router = useRouter();
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<BookingStatus | "all">("all");
+  const [statusFilter, setStatusFilter] = useState<BookingListStatus | "all">("all");
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["admin-bookings"],
     queryFn: () => bookingService.getAllBookings(),
-    placeholderData: {
-      success: true,
-      data: MOCK_BOOKINGS,
-      error: null,
-      meta: { total: MOCK_BOOKINGS.length, page: 1, limit: 20, totalPages: 1 },
-    },
   });
 
-  const bookings = data?.data ?? MOCK_BOOKINGS;
+  const bookings = data?.data ?? [];
 
   const filtered = bookings.filter((b) => {
     const matchStatus = statusFilter === "all" || b.status === statusFilter;
@@ -95,9 +72,13 @@ export default function AdminBookingsPage() {
     return matchStatus && matchSearch;
   });
 
-  const totalRevenue = bookings
-    .filter((b) => b.status !== "cancelled")
-    .reduce((s, b) => s + b.totalAmount, 0);
+  const listedValue = bookings.reduce((sum, booking) => sum + booking.totalAmount, 0);
+  const summary = [
+    { label: "Total Bookings", value: data?.meta.total, icon: BookOpen, color: "text-blue-600", bg: "bg-blue-50 dark:bg-blue-950/30" },
+    { label: "Confirmed in Results", value: bookings.filter((booking) => booking.status === "confirmed").length, icon: CheckCircle, color: "text-emerald-600", bg: "bg-emerald-50 dark:bg-emerald-950/30" },
+    { label: "Pending in Results", value: bookings.filter((booking) => booking.status === "pending").length, icon: Clock, color: "text-amber-600", bg: "bg-amber-50 dark:bg-amber-950/30" },
+    { label: "Cancelled in Results", value: bookings.filter((booking) => booking.status === "cancelled").length, icon: XCircle, color: "text-red-600", bg: "bg-red-50 dark:bg-red-950/30" },
+  ];
 
   return (
     <div className="space-y-6">
@@ -109,10 +90,12 @@ export default function AdminBookingsPage() {
             Platform-wide booking oversight and management
           </p>
         </div>
-        <div className="flex items-center gap-2 text-sm text-muted-foreground rounded-lg border border-border px-3 py-1.5">
-          <DollarSign className="h-4 w-4" />
-          <span>Total Revenue: <span className="font-semibold text-foreground font-heading">${totalRevenue.toLocaleString()}</span></span>
-        </div>
+        {data && !isError && (
+          <div className="flex items-center gap-2 text-sm text-muted-foreground rounded-lg border border-border px-3 py-1.5">
+            <DollarSign className="h-4 w-4" />
+            <span>Listed Booking Value <span className="font-semibold text-foreground font-heading">${listedValue.toLocaleString()}</span></span>
+          </div>
+        )}
       </div>
 
       {/* Summary stats */}
@@ -122,9 +105,9 @@ export default function AdminBookingsPage() {
             <Skeleton key={i} className="h-20 rounded-xl" />
           ))}
         </div>
-      ) : (
+      ) : data && !isError ? (
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          {SUMMARY.map((stat) => {
+          {summary.map((stat) => {
             const Icon = stat.icon;
             return (
               <Card key={stat.label}>
@@ -141,7 +124,7 @@ export default function AdminBookingsPage() {
             );
           })}
         </div>
-      )}
+      ) : null}
 
       {/* Filters */}
       <div className="flex items-center gap-3 flex-wrap">
@@ -156,26 +139,30 @@ export default function AdminBookingsPage() {
         </div>
         <div className="flex items-center gap-2">
           <SlidersHorizontal className="w-4 h-4 text-muted-foreground" />
-          <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v as BookingStatus | "all")}>
+          <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v as BookingListStatus | "all")}>
             <SelectTrigger className="w-40 cursor-pointer">
               <SelectValue placeholder="All statuses" />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All Statuses</SelectItem>
-              {(Object.keys(STATUS_CONFIG) as BookingStatus[]).map((s) => (
+              {(Object.keys(STATUS_CONFIG) as BookingListStatus[]).map((s) => (
                 <SelectItem key={s} value={s}>{STATUS_CONFIG[s].label}</SelectItem>
               ))}
             </SelectContent>
           </Select>
         </div>
-        <p className="text-sm text-muted-foreground ml-auto">
-          {filtered.length} of {bookings.length} bookings
-        </p>
+        {data && !isError && (
+          <p className="text-sm text-muted-foreground ml-auto">
+            {filtered.length} of {bookings.length} bookings
+          </p>
+        )}
       </div>
 
       {/* Table */}
       {isLoading ? (
         <Skeleton className="h-96 rounded-xl" />
+      ) : isError ? (
+        <ListLoadError message="Could not load bookings." onRetry={() => void refetch()} />
       ) : (
         <div className="border border-border rounded-xl overflow-hidden">
           <Table>
@@ -227,7 +214,7 @@ export default function AdminBookingsPage() {
                       <TableCell>
                         <div className="flex items-center gap-1 text-sm">
                           <Calendar className="h-3.5 w-3.5 text-muted-foreground" />
-                          <span>{format(new Date(booking.checkIn), "MMM d")} – {format(new Date(booking.checkOut), "MMM d")}</span>
+                          <span>{format(parseISO(booking.checkIn), "MMM d")} – {format(parseISO(booking.checkOut), "MMM d")}</span>
                         </div>
                         <p className="text-xs text-muted-foreground">{booking.nights} nights</p>
                       </TableCell>

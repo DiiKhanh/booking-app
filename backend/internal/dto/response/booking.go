@@ -15,6 +15,10 @@ type BookingResponse struct {
 	TotalPrice float64   `json:"total_price"`
 	Status     string    `json:"status"`
 	CreatedAt  time.Time `json:"created_at"`
+	GuestName  string    `json:"guest_name,omitempty"`
+	GuestEmail string    `json:"guest_email,omitempty"`
+	HotelName  string    `json:"hotel_name,omitempty"`
+	RoomName   string    `json:"room_name,omitempty"`
 }
 
 // BookingStatusResponse wraps just the status string.
@@ -34,6 +38,10 @@ func NewBookingResponse(b *domain.Booking) BookingResponse {
 		TotalPrice: b.TotalPrice,
 		Status:     b.Status,
 		CreatedAt:  b.CreatedAt,
+		GuestName:  b.GuestName,
+		GuestEmail: b.GuestEmail,
+		HotelName:  b.HotelName,
+		RoomName:   b.RoomName,
 	}
 }
 
