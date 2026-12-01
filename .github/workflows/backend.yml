@@ -105,6 +105,7 @@ jobs:
 
   deploy:
     name: Deploy to Railway
+    if: vars.RAILWAY_DEPLOY_ENABLED == 'true'
     runs-on: ubuntu-latest
     needs: build-and-push
     environment: production
