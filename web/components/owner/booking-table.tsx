@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { format } from "date-fns";
+import { format, parseISO } from "date-fns";
 import {
   type ColumnDef,
   flexRender,
@@ -13,8 +13,6 @@ import {
   CheckCircle,
   XCircle,
   Clock,
-  LogIn,
-  LogOut,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -36,42 +34,42 @@ import {
 } from "@/components/ui/table";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { useDataTable } from "@/hooks/use-data-table";
-import type { Booking, BookingStatus } from "@/types/booking.types";
+import type { BookingListItem, BookingListStatus, BookingStatus } from "@/types/booking.types";
 
 const STATUS_CONFIG: Record<
-  BookingStatus,
+  BookingListStatus,
   { label: string; icon: React.ElementType; variant: "default" | "secondary" | "destructive" | "outline" }
 > = {
   pending: { label: "Pending", icon: Clock, variant: "secondary" },
   confirmed: { label: "Confirmed", icon: CheckCircle, variant: "default" },
-  checked_in: { label: "Checked In", icon: LogIn, variant: "default" },
-  checked_out: { label: "Checked Out", icon: LogOut, variant: "outline" },
+  awaiting_payment: { label: "Awaiting Payment", icon: Clock, variant: "secondary" },
+  processing: { label: "Processing", icon: Clock, variant: "secondary" },
+  failed: { label: "Failed", icon: XCircle, variant: "destructive" },
   cancelled: { label: "Cancelled", icon: XCircle, variant: "destructive" },
-  disputed: { label: "Disputed", icon: XCircle, variant: "destructive" },
+  refunded: { label: "Refunded", icon: CheckCircle, variant: "outline" },
 };
 
 interface BookingTableProps {
-  bookings: Booking[];
+  bookings: BookingListItem[];
   onViewBooking?: (id: string) => void;
   onUpdateStatus?: (id: string, status: BookingStatus) => void;
-  isLoading?: boolean;
 }
 
 export function BookingTable({
   bookings,
   onViewBooking,
   onUpdateStatus,
-  isLoading,
 }: BookingTableProps) {
-  const [statusFilter, setStatusFilter] = useState<BookingStatus | "all">("all");
+  const [statusFilter, setStatusFilter] = useState<BookingListStatus | "all">("all");
 
   const filtered = statusFilter === "all"
     ? bookings
     : bookings.filter((b) => b.status === statusFilter);
 
-  const columns: ColumnDef<Booking>[] = [
+  const columns: ColumnDef<BookingListItem>[] = [
     {
-      accessorKey: "guest",
+      id: "guest",
+      accessorFn: (booking) => booking.guest.name,
       header: "Guest",
       cell: ({ row }) => {
         const guest = row.original.guest;
@@ -79,12 +77,12 @@ export function BookingTable({
           <div className="flex items-center gap-2">
             <Avatar className="w-8 h-8">
               <AvatarFallback className="text-xs">
-                {guest?.name?.charAt(0)?.toUpperCase() ?? "?"}
+                {guest.name.charAt(0).toUpperCase()}
               </AvatarFallback>
             </Avatar>
             <div>
-              <p className="text-sm font-medium">{guest?.name ?? "—"}</p>
-              <p className="text-xs text-muted-foreground">{guest?.email ?? "—"}</p>
+              <p className="text-sm font-medium">{guest.name}</p>
+              {guest.email && <p className="text-xs text-muted-foreground">{guest.email}</p>}
             </div>
           </div>
         );
@@ -105,7 +103,7 @@ export function BookingTable({
       header: "Check In",
       cell: ({ row }) => (
         <span className="text-sm">
-          {format(new Date(row.original.checkIn), "MMM d, yyyy")}
+          {format(parseISO(row.original.checkIn), "MMM d, yyyy")}
         </span>
       ),
     },
@@ -114,7 +112,7 @@ export function BookingTable({
       header: "Check Out",
       cell: ({ row }) => (
         <span className="text-sm">
-          {format(new Date(row.original.checkOut), "MMM d, yyyy")}
+          {format(parseISO(row.original.checkOut), "MMM d, yyyy")}
         </span>
       ),
     },
@@ -212,14 +210,14 @@ export function BookingTable({
           <SlidersHorizontal className="w-4 h-4 text-muted-foreground" />
           <Select
             value={statusFilter}
-            onValueChange={(v) => setStatusFilter(v as BookingStatus | "all")}
+            onValueChange={(v) => setStatusFilter(v as BookingListStatus | "all")}
           >
             <SelectTrigger className="w-36">
               <SelectValue placeholder="All statuses" />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All Statuses</SelectItem>
-              {(Object.keys(STATUS_CONFIG) as BookingStatus[]).map((s) => (
+              {(Object.keys(STATUS_CONFIG) as BookingListStatus[]).map((s) => (
                 <SelectItem key={s} value={s}>
                   {STATUS_CONFIG[s].label}
                 </SelectItem>
@@ -268,7 +266,7 @@ export function BookingTable({
                   colSpan={columns.length}
                   className="text-center py-12 text-muted-foreground"
                 >
-                  No reservations found
+                  No bookings found
                 </TableCell>
               </TableRow>
             )}
@@ -280,7 +278,7 @@ export function BookingTable({
       <div className="flex items-center justify-between text-sm text-muted-foreground">
         <p>
           Showing {table.getRowModel().rows.length} of{" "}
-          {table.getFilteredRowModel().rows.length} reservation(s)
+          {table.getFilteredRowModel().rows.length} booking(s)
         </p>
         <div className="flex items-center gap-2">
           <span>

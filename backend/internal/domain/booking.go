@@ -22,6 +22,12 @@ type Booking struct {
 	TotalPrice float64   `json:"total_price" db:"total_price"`
 	Status     string    `json:"status" db:"status"`
 	CreatedAt  time.Time `json:"created_at" db:"created_at"`
+
+	// Display fields are populated for Owner and Admin booking lists.
+	GuestName  string `json:"-"`
+	GuestEmail string `json:"-"`
+	HotelName  string `json:"-"`
+	RoomName   string `json:"-"`
 }
 
 type CreateBookingInput struct {

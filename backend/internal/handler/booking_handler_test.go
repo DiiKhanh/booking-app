@@ -569,7 +569,11 @@ func buildOwnerBookingRouter(svc handler.BookingServiceInterface, ownerID string
 
 func TestBookingHandler_ListOwnerBookings_Returns200(t *testing.T) {
 	bookings := []*domain.Booking{
-		{ID: 1, UserID: "guest-1", RoomID: 10, Status: "confirmed", TotalPrice: 300},
+		{
+			ID: 1, UserID: "guest-1", RoomID: 10, Status: "confirmed", TotalPrice: 300,
+			GuestName: "Fixture Guest", GuestEmail: "guest@example.test",
+			HotelName: "Fixture Hotel", RoomName: "Fixture Room",
+		},
 		{ID: 2, UserID: "guest-2", RoomID: 11, Status: "pending", TotalPrice: 150},
 	}
 	svc := &mockBookingSvc{
@@ -584,7 +588,11 @@ func TestBookingHandler_ListOwnerBookings_Returns200(t *testing.T) {
 		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
 	}
 
-	var resp response.APIResponse
+	var resp struct {
+		Success bool
+		Data    []map[string]any
+		Meta    *response.Meta
+	}
 	if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil {
 		t.Fatalf("invalid json: %v", err)
 	}
@@ -593,6 +601,20 @@ func TestBookingHandler_ListOwnerBookings_Returns200(t *testing.T) {
 	}
 	if resp.Meta == nil || resp.Meta.Total != 2 {
 		t.Errorf("expected meta.total=2, got %v", resp.Meta)
+	}
+	if len(resp.Data) != 2 {
+		t.Fatalf("expected two bookings, got %d", len(resp.Data))
+	}
+	for key, want := range map[string]string{
+		"user_id": "guest-1", "guest_name": "Fixture Guest", "guest_email": "guest@example.test",
+		"hotel_name": "Fixture Hotel", "room_name": "Fixture Room",
+	} {
+		if got := resp.Data[0][key]; got != want {
+			t.Errorf("expected %s=%q, got %v", key, want, got)
+		}
+	}
+	if _, exists := resp.Data[1]["guest_name"]; exists {
+		t.Error("missing guest name should be omitted")
 	}
 }
 

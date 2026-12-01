@@ -13,3 +13,7 @@ export interface PaginatedResponse<T> extends ApiResponse<T[]> {
     totalPages: number;
   };
 }
+
+export type ApiListResponse<T> =
+  | { success: true; data: T[]; meta: { total: number; page: number; limit: number; pages: number } }
+  | { success: false; error: string };

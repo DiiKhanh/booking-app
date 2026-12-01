@@ -9,7 +9,6 @@ import {
   MapPin,
   Building2,
   Star,
-  Bed,
   User,
   Eye,
   AlertCircle,
@@ -18,80 +17,10 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ListLoadError } from "@/components/ui/list-load-error";
 import { adminService } from "@/services/admin.service";
-import type { Hotel } from "@/types/hotel.types";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
-
-// Mock data
-const MOCK_PENDING: Hotel[] = [
-  {
-    id: "h1",
-    name: "Grand Palace Hotel",
-    description: "A magnificent 5-star hotel in the heart of Ho Chi Minh City.",
-    address: "123 Nguyen Hue Blvd",
-    city: "Ho Chi Minh City",
-    country: "Vietnam",
-    starRating: 5,
-    status: "pending",
-    ownerId: "owner-1",
-    photos: [],
-    amenities: ["WiFi", "Pool", "Spa", "Gym", "Restaurant", "Bar", "Parking"],
-    totalRooms: 120,
-    availableRooms: 120,
-    averagePrice: 180,
-    occupancyRate: 0,
-    totalRevenue: 0,
-    rating: 0,
-    reviewCount: 0,
-    createdAt: new Date(Date.now() - 2 * 3600 * 1000).toISOString(),
-    updatedAt: new Date(Date.now() - 2 * 3600 * 1000).toISOString(),
-  },
-  {
-    id: "h2",
-    name: "Sunrise Beach Resort",
-    description: "Beautiful beachfront resort with stunning ocean views.",
-    address: "456 Beach Rd",
-    city: "Da Nang",
-    country: "Vietnam",
-    starRating: 4,
-    status: "pending",
-    ownerId: "owner-2",
-    photos: [],
-    amenities: ["Beach", "Pool", "Restaurant", "Bar"],
-    totalRooms: 85,
-    availableRooms: 85,
-    averagePrice: 135,
-    occupancyRate: 0,
-    totalRevenue: 0,
-    rating: 0,
-    reviewCount: 0,
-    createdAt: new Date(Date.now() - 5 * 3600 * 1000).toISOString(),
-    updatedAt: new Date(Date.now() - 5 * 3600 * 1000).toISOString(),
-  },
-  {
-    id: "h3",
-    name: "Mountain View Lodge",
-    description: "Cozy boutique hotel with panoramic mountain views.",
-    address: "789 Highland Ave",
-    city: "Da Lat",
-    country: "Vietnam",
-    starRating: 3,
-    status: "pending",
-    ownerId: "owner-3",
-    photos: [],
-    amenities: ["WiFi", "Restaurant", "Bar", "Hiking Trails"],
-    totalRooms: 32,
-    availableRooms: 32,
-    averagePrice: 75,
-    occupancyRate: 0,
-    totalRevenue: 0,
-    rating: 0,
-    reviewCount: 0,
-    createdAt: new Date(Date.now() - 27 * 3600 * 1000).toISOString(),
-    updatedAt: new Date(Date.now() - 27 * 3600 * 1000).toISOString(),
-  },
-];
 
 function timeAgo(dateStr: string): string {
   const diff = Date.now() - new Date(dateStr).getTime();
@@ -135,15 +64,9 @@ export default function AdminHotelsPage() {
   const [approvingId, setApprovingId] = useState<string | null>(null);
   const [rejectingId, setRejectingId] = useState<string | null>(null);
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["pending-hotels"],
     queryFn: () => adminService.getPendingHotels(),
-    placeholderData: {
-      success: true,
-      data: MOCK_PENDING,
-      error: null,
-      meta: { total: MOCK_PENDING.length, page: 1, limit: 20, totalPages: 1 },
-    },
   });
 
   const approveMutation = useMutation({
@@ -165,7 +88,7 @@ export default function AdminHotelsPage() {
     },
   });
 
-  const hotels = data?.data ?? MOCK_PENDING;
+  const hotels = data?.data ?? [];
   const overdueCount = hotels.filter((h) => urgencyLevel(h.createdAt) === "high").length;
 
   return (
@@ -188,57 +111,14 @@ export default function AdminHotelsPage() {
         )}
       </div>
 
-      {/* ── Summary cards ───────────────────────────────────── */}
-      <div className="grid grid-cols-3 gap-4">
-        {[
-          {
-            label: "Pending Review",
-            value: hotels.length,
-            icon: Clock,
-            color: "text-amber-600",
-            bg: "bg-amber-50 dark:bg-amber-950/30",
-          },
-          {
-            label: "Approved Today",
-            value: 4,
-            icon: CheckCircle,
-            color: "text-emerald-600",
-            bg: "bg-emerald-50 dark:bg-emerald-950/30",
-          },
-          {
-            label: "Rejected Today",
-            value: 1,
-            icon: XCircle,
-            color: "text-red-600",
-            bg: "bg-red-50 dark:bg-red-950/30",
-          },
-        ].map((stat) => {
-          const Icon = stat.icon;
-          return (
-            <Card key={stat.label} className="border-border">
-              <CardContent className="p-4 flex items-center gap-3">
-                <div className={`p-2.5 rounded-xl ${stat.bg}`}>
-                  <Icon className={`w-5 h-5 ${stat.color}`} />
-                </div>
-                <div>
-                  <p className="text-xs text-muted-foreground">{stat.label}</p>
-                  <p className="font-bold text-xl leading-tight">{stat.value}</p>
-                </div>
-              </CardContent>
-            </Card>
-          );
-        })}
-      </div>
-
       {/* ── Queue header ─────────────────────────────────────── */}
       <div className="flex items-center gap-2">
         <h2 className="font-semibold">Pending Review</h2>
-        <Badge variant="secondary" className="rounded-full">
-          {hotels.length}
-        </Badge>
-        <span className="text-xs text-muted-foreground ml-auto">
-          Sorted by submission time
-        </span>
+        {data && !isError && (
+          <Badge variant="secondary" className="rounded-full">
+            {data.meta.total}
+          </Badge>
+        )}
       </div>
 
       {/* ── Hotel list ──────────────────────────────────────── */}
@@ -248,6 +128,8 @@ export default function AdminHotelsPage() {
             <Skeleton key={i} className="h-40 rounded-xl" />
           ))}
         </div>
+      ) : isError ? (
+        <ListLoadError message="Could not load hotel approvals." onRetry={() => void refetch()} />
       ) : hotels.length === 0 ? (
         <Card>
           <CardContent className="py-20 flex flex-col items-center text-center">
@@ -333,10 +215,6 @@ export default function AdminHotelsPage() {
                               Owner: {hotel.ownerId}
                             </span>
                             <span className="flex items-center gap-1">
-                              <Bed className="w-3 h-3" />
-                              {hotel.totalRooms} rooms
-                            </span>
-                            <span className="flex items-center gap-1">
                               <Clock className="w-3 h-3" />
                               {timeAgo(hotel.createdAt)}
                             </span>
@@ -362,14 +240,8 @@ export default function AdminHotelsPage() {
                           )}
                         </div>
 
-                        {/* Right: price + actions */}
+                        {/* Actions */}
                         <div className="shrink-0 flex flex-col items-end gap-2">
-                          <div className="text-right">
-                            <p className="text-lg font-bold text-foreground">
-                              ${hotel.averagePrice}
-                            </p>
-                            <p className="text-xs text-muted-foreground">per night</p>
-                          </div>
                           <div className="flex flex-col gap-1.5">
                             <Button
                               size="sm"

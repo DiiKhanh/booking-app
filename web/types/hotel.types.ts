@@ -23,6 +23,10 @@ export interface Hotel {
   updatedAt: string;
 }
 
+export type PendingHotel = Pick<
+  Hotel, "id" | "name" | "address" | "city" | "country" | "starRating" | "ownerId" | "photos" | "amenities" | "createdAt"
+>;
+
 export type RoomType = "standard" | "deluxe" | "suite" | "penthouse";
 
 export interface Room {

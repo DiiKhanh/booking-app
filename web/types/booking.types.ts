@@ -41,3 +41,19 @@ export interface BookingFilters {
   page?: number;
   limit?: number;
 }
+
+export type BookingListStatus =
+  | "pending"
+  | "awaiting_payment"
+  | "processing"
+  | "confirmed"
+  | "failed"
+  | "cancelled"
+  | "refunded";
+
+export interface BookingListItem extends Pick<
+  Booking, "id" | "roomId" | "hotelName" | "roomName" | "checkIn" | "checkOut" | "nights" | "totalAmount" | "createdAt"
+> {
+  guest: { id: string; name: string; email?: string };
+  status: BookingListStatus;
+}
