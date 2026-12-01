@@ -1534,8 +1534,8 @@ Three GitHub Actions workflows in `.github/workflows/`:
 
 | Workflow | Trigger | Jobs |
 |----------|---------|------|
-| `backend.yml` | push to `main` (backend/**) | test → build images → push to GHCR → Railway deploy |
-| `web.yml` | push to `main` (web/**) | lint → build → Vercel deploy |
+| `backend.yml` | push to `main` (backend/**) | test → build images → push to GHCR → Railway deploy (opt-in) |
+| `web.yml` | push to `main` (web/**) | lint → build → Vercel deploy (opt-in) |
 | `mobile.yml` | git tag `v*.*.*` | EAS iOS build + EAS Android build → EAS submit |
 
 #### Required GitHub Secrets
@@ -1547,6 +1547,8 @@ Three GitHub Actions workflows in `.github/workflows/`:
 | `VERCEL_ORG_ID` | `web.yml` deploy step |
 | `VERCEL_PROJECT_ID` | `web.yml` deploy step |
 | `EXPO_TOKEN` | `mobile.yml` EAS build + submit |
+
+Railway and Vercel deploy jobs are skipped unless explicitly enabled. To enable them, add the required deployment secrets above in the repository's Actions secrets, then add the corresponding Actions variable with value `true`: `RAILWAY_DEPLOY_ENABLED` for Railway or `VERCEL_DEPLOY_ENABLED` for Vercel. The workflows will then deploy on their normal `main` push triggers without further edits.
 
 #### Required GitHub Variables (non-secret)
 
