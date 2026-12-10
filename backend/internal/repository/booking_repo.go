@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"log"
-	"time"
 )
 
 // BookingRepo handles all database operations for bookings.
@@ -360,26 +359,4 @@ func scanBookingRows(rows *sql.Rows, withDisplay bool) ([]*domain.Booking, error
 		bookings = []*domain.Booking{}
 	}
 	return bookings, nil
-}
-
-// InitializeInventory creates inventory records for a room (helper for testing).
-func (r *BookingRepo) InitializeInventory(ctx context.Context, roomID int, startDate time.Time, days int, total int) error {
-	tx, err := r.DB.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-
-	for i := 0; i < days; i++ {
-		date := startDate.AddDate(0, 0, i)
-		_, err := tx.ExecContext(ctx, `
-			INSERT INTO inventory (room_id, date, total_inventory, booked_count)
-			VALUES ($1, $2, $3, 0)
-			ON CONFLICT (room_id, date) DO NOTHING
-		`, roomID, date, total)
-		if err != nil {
-			return err
-		}
-	}
-	return tx.Commit()
 }

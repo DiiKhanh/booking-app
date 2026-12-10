@@ -1,5 +1,5 @@
 import http from 'k6/http';
-import { check, sleep } from 'k6';
+import { check, fail, sleep } from 'k6';
 import { Counter } from 'k6/metrics';
 
 // Custom counters for clear reporting
@@ -7,14 +7,17 @@ const successBookings = new Counter('successful_bookings');
 const conflictBookings = new Counter('conflict_bookings');
 const serverErrors = new Counter('server_errors');
 
-// Generate a UUID v4 string (compatible with PostgreSQL UUID column)
-function uuidv4() {
-  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) {
-    const r = (Math.random() * 16) | 0;
-    const v = c === 'x' ? r : (r & 0x3) | 0x8;
-    return v.toString(16);
-  });
-}
+// Runs against an isolated test database only. Before running:
+//   - register a guest account;
+//   - as the hotel owner, set inventory = 1 for the room and dates under test
+//     (PUT /api/v1/owner/rooms/:id/inventory).
+// The booking routes allow RATE_LIMIT_AUTH requests per minute (default 30),
+// so wait a minute between runs.
+//
+// k6 run -e GUEST_EMAIL=... -e GUEST_PASSWORD=... \
+//        -e START_DATE=YYYY-MM-DD -e END_DATE=YYYY-MM-DD tests/k6/load_test.js
+const BASE_URL = __ENV.BASE_URL || 'http://localhost:8080';
+const ROOM_ID = Number(__ENV.ROOM_ID || 1);
 
 export let options = {
   // Scenario: 20 concurrent users attempt to book the SAME room for the SAME date.
@@ -23,21 +26,42 @@ export let options = {
   iterations: 20, // Each VU fires exactly 1 request — total 20 concurrent attempts
 };
 
-export default function () {
+// Log in once; every VU books with the same guest token.
+export function setup() {
+  const missing = ['GUEST_EMAIL', 'GUEST_PASSWORD', 'START_DATE', 'END_DATE'].filter(
+    (name) => !__ENV[name],
+  );
+  if (missing.length > 0) {
+    fail(`missing environment variables: ${missing.join(', ')}`);
+  }
+
+  const res = http.post(
+    `${BASE_URL}/api/v1/auth/login`,
+    JSON.stringify({ email: __ENV.GUEST_EMAIL, password: __ENV.GUEST_PASSWORD }),
+    { headers: { 'Content-Type': 'application/json' } },
+  );
+  if (res.status !== 200) {
+    fail(`guest login failed with status ${res.status}`);
+  }
+
+  return { token: res.json('data.access_token') };
+}
+
+export default function (data) {
   const payload = JSON.stringify({
-    user_id: uuidv4(), // Valid UUID v4 per request (DB column is UUID type)
-    room_id: 1,
-    start_date: '2024-12-25',
-    end_date: '2024-12-26',
+    room_id: ROOM_ID,
+    start_date: __ENV.START_DATE,
+    end_date: __ENV.END_DATE,
   });
 
   const params = {
     headers: {
       'Content-Type': 'application/json',
+      Authorization: `Bearer ${data.token}`,
     },
   };
 
-  let res = http.post('http://localhost:8080/api/bookings', payload, params);
+  let res = http.post(`${BASE_URL}/api/v1/bookings`, payload, params);
 
   // Track results
   if (res.status === 201) {

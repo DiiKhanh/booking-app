@@ -21,7 +21,6 @@ type BookingServiceInterface interface {
 	ListMyBookings(ctx context.Context, userID string, page, limit int) ([]*domain.Booking, int, error)
 	CancelBooking(ctx context.Context, id int, userID string) error
 	GetBookingStatus(ctx context.Context, id int, callerUserID string) (string, error)
-	InitializeInventory(ctx context.Context, roomID int, startDate time.Time, days int, total int) error
 	ListOwnerBookings(ctx context.Context, ownerID string, status string, page, limit int) ([]*domain.Booking, int, error)
 }
 
@@ -60,39 +59,6 @@ func (h *BookingHandler) CreateBooking(c *gin.Context) {
 
 	booking, err := h.svc.CreateBooking(ctx, domain.CreateBookingInput{
 		UserID:    userID,
-		RoomID:    req.RoomID,
-		StartDate: startDate,
-		EndDate:   endDate,
-	})
-	if err != nil {
-		handleBookingError(c, err)
-		return
-	}
-
-	observability.BookingsCreatedTotal.Inc()
-	c.JSON(http.StatusCreated, response.OK(response.NewBookingResponse(booking)))
-}
-
-// CreateBookingLegacy handles POST /api/bookings.
-// This legacy endpoint accepts user_id in the request body for backward compatibility
-// with existing k6 load tests that do not send JWT tokens.
-func (h *BookingHandler) CreateBookingLegacy(c *gin.Context) {
-	var req request.LegacyCreateBookingRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, response.Fail(err.Error()))
-		return
-	}
-
-	startDate, endDate, ok := parseDateRange(c, req.StartDate, req.EndDate)
-	if !ok {
-		return
-	}
-
-	ctx, cancel := context.WithTimeout(c.Request.Context(), 10*time.Second)
-	defer cancel()
-
-	booking, err := h.svc.CreateBooking(ctx, domain.CreateBookingInput{
-		UserID:    req.UserID,
 		RoomID:    req.RoomID,
 		StartDate: startDate,
 		EndDate:   endDate,
@@ -212,16 +178,6 @@ func (h *BookingHandler) CancelBooking(c *gin.Context) {
 	}
 
 	c.Status(http.StatusNoContent)
-}
-
-// InitializeInventory handles POST /api/v1/admin/init.
-func (h *BookingHandler) InitializeInventory(c *gin.Context) {
-	ctx := context.Background()
-	if err := h.svc.InitializeInventory(ctx, 1, time.Now(), 30, 1); err != nil {
-		c.JSON(http.StatusInternalServerError, response.Fail(err.Error()))
-		return
-	}
-	c.JSON(http.StatusOK, response.OK(gin.H{"message": "Inventory initialized for Room 1"}))
 }
 
 // ListOwnerBookings handles GET /api/v1/owner/bookings.

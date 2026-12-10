@@ -78,7 +78,6 @@ func (m *mockAdminUserRepo) ListUsersByRole(ctx context.Context, role string, li
 
 type mockAdminBookingRepo struct {
 	createBookingFn        func(ctx context.Context, booking *domain.Booking) error
-	initInventoryFn        func(ctx context.Context, roomID int, startDate time.Time, days, total int) error
 	findBookingByIDFn      func(ctx context.Context, id int) (*domain.Booking, error)
 	listBookingsByUserFn   func(ctx context.Context, userID string, page, limit int) ([]*domain.Booking, int, error)
 	updateBookingStatusFn  func(ctx context.Context, id int, status string) error
@@ -89,13 +88,6 @@ type mockAdminBookingRepo struct {
 func (m *mockAdminBookingRepo) CreateBooking(ctx context.Context, booking *domain.Booking) error {
 	if m.createBookingFn != nil {
 		return m.createBookingFn(ctx, booking)
-	}
-	return nil
-}
-
-func (m *mockAdminBookingRepo) InitializeInventory(ctx context.Context, roomID int, startDate time.Time, days, total int) error {
-	if m.initInventoryFn != nil {
-		return m.initInventoryFn(ctx, roomID, startDate, days, total)
 	}
 	return nil
 }

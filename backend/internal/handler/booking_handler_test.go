@@ -24,7 +24,6 @@ type mockBookingSvc struct {
 	listMyBookingsFn     func(ctx context.Context, userID string, page, limit int) ([]*domain.Booking, int, error)
 	cancelBookingFn      func(ctx context.Context, id int, userID string) error
 	getStatusFn          func(ctx context.Context, id int, callerUserID string) (string, error)
-	initInventoryFn      func(ctx context.Context, roomID int, startDate time.Time, days int, total int) error
 	listOwnerBookingsFn  func(ctx context.Context, ownerID, status string, page, limit int) ([]*domain.Booking, int, error)
 }
 
@@ -63,13 +62,6 @@ func (m *mockBookingSvc) GetBookingStatus(ctx context.Context, id int, callerUse
 	return "", errors.New("not configured")
 }
 
-func (m *mockBookingSvc) InitializeInventory(ctx context.Context, roomID int, startDate time.Time, days int, total int) error {
-	if m.initInventoryFn != nil {
-		return m.initInventoryFn(ctx, roomID, startDate, days, total)
-	}
-	return nil
-}
-
 func (m *mockBookingSvc) ListOwnerBookings(ctx context.Context, ownerID, status string, page, limit int) ([]*domain.Booking, int, error) {
 	if m.listOwnerBookingsFn != nil {
 		return m.listOwnerBookingsFn(ctx, ownerID, status, page, limit)
@@ -95,10 +87,6 @@ func buildBookingRouterWithAuth(svc handler.BookingServiceInterface, userID stri
 	v1.GET("/bookings/:id", h.GetBooking)
 	v1.GET("/bookings/:id/status", h.GetBookingStatus)
 	v1.DELETE("/bookings/:id", h.CancelBooking)
-
-	// Legacy route (no auth)
-	api := r.Group("/api")
-	api.POST("/bookings", h.CreateBookingLegacy)
 
 	return r
 }
@@ -513,41 +501,6 @@ func TestBookingHandler_CancelBooking_NoAuth_Returns401(t *testing.T) {
 
 	if w.Code != http.StatusUnauthorized {
 		t.Errorf("expected 401, got %d: %s", w.Code, w.Body.String())
-	}
-}
-
-// ---- Legacy POST /api/bookings ----
-
-func TestBookingHandler_LegacyCreateBooking_Success(t *testing.T) {
-	svc := &mockBookingSvc{
-		createBookingFn: func(_ context.Context, input domain.CreateBookingInput) (*domain.Booking, error) {
-			return &domain.Booking{
-				ID:         99,
-				UserID:     input.UserID,
-				RoomID:     input.RoomID,
-				TotalPrice: 200.0,
-				Status:     "confirmed",
-				CreatedAt:  time.Now(),
-			}, nil
-		},
-	}
-	r := buildBookingRouterWithAuth(svc, "")
-	body := strings.NewReader(`{"user_id":"legacy-user","room_id":1,"start_date":"2026-03-01","end_date":"2026-03-03"}`)
-	w := makeBookingRequest(r, http.MethodPost, "/api/bookings", body)
-
-	if w.Code != http.StatusCreated {
-		t.Errorf("expected 201, got %d: %s", w.Code, w.Body.String())
-	}
-}
-
-func TestBookingHandler_LegacyCreateBooking_MissingUserID_Returns400(t *testing.T) {
-	svc := &mockBookingSvc{}
-	r := buildBookingRouterWithAuth(svc, "")
-	body := strings.NewReader(`{"room_id":1,"start_date":"2026-03-01","end_date":"2026-03-03"}`)
-	w := makeBookingRequest(r, http.MethodPost, "/api/bookings", body)
-
-	if w.Code != http.StatusBadRequest {
-		t.Errorf("expected 400, got %d", w.Code)
 	}
 }
 
