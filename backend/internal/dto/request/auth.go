@@ -26,14 +26,3 @@ type UpdateProfileRequest struct {
 	Phone     *string `json:"phone"`
 	AvatarURL *string `json:"avatar_url"`
 }
-
-// ForgotPasswordRequest contains the email address to send a password reset link to.
-type ForgotPasswordRequest struct {
-	Email string `json:"email" binding:"required,email"`
-}
-
-// ResetPasswordRequest contains the one-time reset token and the desired new password.
-type ResetPasswordRequest struct {
-	Token       string `json:"token"        binding:"required"`
-	NewPassword string `json:"new_password" binding:"required,min=8"`
-}

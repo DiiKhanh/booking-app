@@ -75,9 +75,9 @@ func New(
 			authProtected.PUT("/me", authHandler.UpdateProfile)
 		}
 
-		// Public password-reset routes (no JWT required).
-		auth.POST("/forgot-password", authHandler.ForgotPassword)
-		auth.POST("/reset-password", authHandler.ResetPassword)
+		// Password reset is unavailable until reset tokens can be delivered safely.
+		auth.POST("/forgot-password", authHandler.PasswordResetUnavailable)
+		auth.POST("/reset-password", authHandler.PasswordResetUnavailable)
 
 		// ----- Public hotel routes (no auth, public rate limit) -----
 		publicGroup := v1.Group("")
