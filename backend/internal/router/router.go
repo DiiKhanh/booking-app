@@ -125,9 +125,6 @@ func New(
 			paymentGroup.GET("/payments/:id", paymentHandler.GetPayment)
 		}
 
-		// Admin init route (no auth, matches original behaviour).
-		v1.POST("/admin/init", bookingHandler.InitializeInventory)
-
 		// ----- Owner routes (JWT + role=owner + auth rate limit) -----
 		ownerGroup := v1.Group("/owner")
 		ownerGroup.Use(middleware.JWTAuth(tokenMgr))
@@ -220,13 +217,6 @@ func New(
 		}
 		// GET /ws/bookings: Upgrades to WebSocket using a one-time ticket.
 		v1.GET("/ws/bookings", wsHandler.ServeWS)
-	}
-
-	// Legacy routes (no version prefix) — backward compatibility with k6 load tests.
-	api := r.Group("/api")
-	{
-		api.POST("/bookings", bookingHandler.CreateBookingLegacy)
-		api.POST("/admin/init", bookingHandler.InitializeInventory)
 	}
 
 	return r

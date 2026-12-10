@@ -12,7 +12,6 @@ import (
 // mockBookingRepo implements repository.BookingRepository for testing.
 type mockBookingRepo struct {
 	createErr            error
-	initInventoryFn      func(ctx context.Context, roomID int, startDate time.Time, days, total int) error
 	findByIDFn           func(ctx context.Context, id int) (*domain.Booking, error)
 	listByUserFn         func(ctx context.Context, userID string, page, limit int) ([]*domain.Booking, int, error)
 	updateStatusFn       func(ctx context.Context, id int, status string) error
@@ -27,13 +26,6 @@ func (m *mockBookingRepo) CreateBooking(ctx context.Context, booking *domain.Boo
 	booking.ID = 42
 	booking.Status = "confirmed"
 	booking.CreatedAt = time.Now()
-	return nil
-}
-
-func (m *mockBookingRepo) InitializeInventory(ctx context.Context, roomID int, startDate time.Time, days, total int) error {
-	if m.initInventoryFn != nil {
-		return m.initInventoryFn(ctx, roomID, startDate, days, total)
-	}
 	return nil
 }
 
@@ -232,30 +224,6 @@ func TestBookingService_CreateBooking_PricingIsCorrect(t *testing.T) {
 	}
 	if booking.TotalPrice != 1400.0 {
 		t.Errorf("expected TotalPrice=1400.0, got %f", booking.TotalPrice)
-	}
-}
-
-// ---- InitializeInventory tests ----
-
-func TestBookingService_InitializeInventory(t *testing.T) {
-	called := false
-	repo := &mockBookingRepo{
-		initInventoryFn: func(_ context.Context, roomID int, _ time.Time, days, total int) error {
-			called = true
-			if roomID != 1 || days != 30 || total != 1 {
-				t.Errorf("unexpected params: roomID=%d days=%d total=%d", roomID, days, total)
-			}
-			return nil
-		},
-	}
-	svc := service.NewBookingService(repo, &mockBookingRoomRepo{})
-
-	err := svc.InitializeInventory(context.Background(), 1, time.Now(), 30, 1)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if !called {
-		t.Error("expected InitializeInventory to be called")
 	}
 }
 
