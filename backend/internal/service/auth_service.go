@@ -210,10 +210,9 @@ func (s *AuthService) UpdateProfile(ctx context.Context, userID string, input Up
 }
 
 // ForgotPassword creates a one-time reset token for the given email address and returns
-// the plain token. In production this token would be emailed to the user; here it is
-// returned directly so the flow can be tested without an email service.
-// Returns (ErrNotFound, "") when the email is not registered — callers should map this
-// to a generic 200 response to prevent user enumeration.
+// the plain token. No HTTP route calls it: the token must only reach the account owner,
+// through a delivery channel that does not exist yet, and never an API response or a log.
+// Returns (ErrNotFound, "") when the email is not registered; callers must not reveal that.
 func (s *AuthService) ForgotPassword(ctx context.Context, email string) (string, error) {
 	if email == "" {
 		return "", fmt.Errorf("email is required: %w", domain.ErrBadRequest)
